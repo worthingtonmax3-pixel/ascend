@@ -162,13 +162,26 @@ function list() {
     const seen = new Set(), old = [...d.foods].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).filter(f => !seen.has(f.name.toLowerCase()) && seen.add(f.name.toLowerCase())).slice(0, 25).filter(hit);
     const row = (f, from, i) => `<button class="item" data-a="quick" data-v="${from},${esc(i)}">${foodLine(f)}<b>${fmt(f.kcal)}</b><span class="link" aria-hidden="true">Add</span></button>`;
     $("#list").innerHTML = (old.length ? card("Eaten before", old.map(f => row(f, "old", f.id)).join("")) : "") + card("Common foods", D.foods.map((f, i) => hit(f) ? row(f, "lib", i) : "").join("") || `<p class="dim">None of these match.</p>`);
+    const found = (fs, from) => fs.map(([f, i]) => { const p = f[5].length ? f[5] : ["100 g", 100]; return `<button class="item" data-a="open" data-v="${from},${i}"><span class="grow">${esc(f[0])}<br><span class="dim small">${esc(p[0])}</span></span><b>${fmt(f[1] * p[1] / 100)}</b></button>`; }).join("");
     if (!base.length) $("#list").innerHTML += `<p class="dim">${getting ? "Loading more foods..." : "The big food list needs internet the first time."}</p>`;
-    else if (q) { const hits = L.findFoods(base, q); $("#list").innerHTML += card("All foods", hits.map(i => { const f = base[i], p = f[5].length ? f[5] : ["100 g", 100]; return `<button class="item" data-a="open" data-v="${i}"><span class="grow">${esc(f[0])}<br><span class="dim small">${esc(p[0])}</span></span><b>${fmt(f[1] * p[1] / 100)}</b></button>`; }).join("") || `<p class="dim">No match. Type it in as a new food.</p>`); }
-    else $("#list").innerHTML += `<p class="dim">Search to find ${fmt(base.length)} more foods.</p>`;
+    else if (q) $("#list").innerHTML += card("More foods", found(L.findFoods(base, q).map(i => [base[i], i]), "base") || `<p class="dim">No match here. Search online below.</p>`);
+    const now = online.q.toLowerCase() === q;
+    if (q.length > 1) $("#list").innerHTML += now && online.foods.length ? card("Online foods", found(online.foods.map((f, i) => [f, i]), "online") + `<p class="dim small">From Open Food Facts, which anyone can add to. Check the label if a number looks wrong.</p>`)
+      : (now && online.state ? `<p class="dim" role="status">${online.state}</p>` : "") + (now && online.state.startsWith("Looking") ? "" : btn("online", `Search millions of foods online`));
+    else $("#list").innerHTML += `<p class="dim">Type a food to find it.</p>`;
   }
 }
-let base = [], getting = null;
+let base = [], getting = null, online = { q: "", foods: [], state: "" };
 const getFoods = () => getting ??= fetch("foods.json").then(r => { if (!r.ok) throw 0; return r.json(); }).then(x => { base = x; }).catch(() => { getting = null; }).then(() => { if (view?.name === "foods") list(); });
+/** Looks in Open Food Facts, only when asked: it gets the words typed here and nothing else. */
+async function lookOnline(q) {
+  const mine = online = { q, foods: [], state: "Looking online..." }; list();
+  try {
+    const r = await fetch("https://search.openfoodfacts.org/search?" + new URLSearchParams({ q: q.replace(/[^\p{L}\p{N}\s'%&.]/gu, " "), page_size: 100, langs: "en", fields: "product_name,product_name_en,brands,nutriments,serving_quantity,unique_scans_n" }), { signal: AbortSignal.timeout(15000), referrerPolicy: "no-referrer", credentials: "omit" });
+    if (!r.ok) throw 0; mine.foods = L.onlineFoods(await r.json(), q); mine.state = mine.foods.length ? "" : "Nothing found online. Try fewer words, or type it in as a new food.";
+  } catch { mine.state = navigator.onLine ? "The online search isn't answering. Try again in a minute." : "You need internet to search online."; }
+  if (mine === online && view?.name === "foods") list();
+}
 function amount() {
   const { f } = view.arg, [t, g] = L.portionsOf(f)[+$("#po").value], n = Math.min(num($("#pn").value), 5000), grams = Math.min(n * g, 20000), e = L.eaten(f, grams);
   $("#now").innerHTML = `<div class="big">${fmt(e.kcal)} kcal</div><p class="dim">${fmt(e.protein, 1)} g protein, ${fmt(e.carbs, 1)} g carbs, ${fmt(e.fat, 1)} g fat</p>`;
@@ -211,7 +224,7 @@ const act = {
   lift(v) { show("lift", L.book(d)[v]); }, muscle(v) { picked = picked === v ? null : v; draw(); },
   foodday(v) { foodDay = L.addDays(foodDay, +v); if (foodDay > new Date()) foodDay = new Date(); draw(); },
   quick(v) { const i = v.indexOf(","), key = v.slice(i + 1), f = v.startsWith("lib") ? D.foods[key] : d.foods.find(x => x.id === key); d.foods.push({ id: uid(), date: when(foodDay), meal: $("#meal").value, name: f.name, portion: f.portion, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat }); save(); toast(`${f.name} added`); },
-  open(v) { show("portion", { f: base[v], meal: $("#meal").value }); amount(); },
+  online() { lookOnline($("#q").value.trim()); }, open(v) { const [from, i] = v.split(","); show("portion", { f: (from === "online" ? online.foods : base)[i], meal: $("#meal").value }); amount(); },
   addportion() { const a = amount(); if (!a.grams) return toast("Enter how many you had."); const { f } = view.arg; d.foods.push({ id: uid(), date: when(foodDay), meal: $("#meal").value, name: f[0].slice(0, 80), portion: a.text, ...L.eaten(f, a.grams) }); save(); show(); toast("Food added"); },
   newfood() { show("food", { isNew: true, name: $("#q").value.trim(), portion: "", meal: $("#meal").value }); }, editfood(v) { show("food", d.foods.find(f => f.id === v)); },
   savefood() { const o = view.arg, n = $("#f-name").value.trim(); if (!n) return toast("Give the food a name."); const f = { id: o.id ?? uid(), date: o.date ?? when(foodDay), meal: $("#f-meal").value, name: n, portion: $("#f-portion").value.trim(), ...Object.fromEntries(["kcal", "protein", "carbs", "fat"].map(k => [k, Math.min(num($("#f-" + k).value), 9999)])) }; d.foods = o.isNew ? [...d.foods, f] : d.foods.map(x => x.id === f.id ? f : x); save(); show(); },

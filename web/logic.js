@@ -137,3 +137,23 @@ export function setLift(d, id, weightKg, reps, now = new Date()) {
   d.workouts.push({ id: uid(), name: "My lift", start: stamp(now), end: stamp(now), bodyweightKg: d.profile.bodyweightKg, exercises: [{ id: uid(), exerciseID: id, sets: [{ id: uid(), weightKg, reps, done: true }] }] });
 }
 export const dropLift = (d, id) => d.workouts.filter(w => !typed(w, id));
+
+/** Search results from Open Food Facts as foods in the shape of foods.json. People type that database in,
+    so what has no calories, or calories that don't fit its protein, carbs and fat, is left out, and so are copies. */
+export function onlineFoods(json, text) {
+  const best = new Map(), q = words(text), ok = v => Number.isFinite(+v) && +v >= 0 ? +v : null, r = v => Math.round(v * 10) / 10;
+  (json.hits ?? []).forEach((h, at) => {
+    const n = h.nutriments ?? {}, kcal = ok(n["energy-kcal_100g"]) ?? (ok(n["energy-kj_100g"]) ?? NaN) / 4.184, [p, c, f] = ["proteins", "carbohydrates", "fat"].map(k => ok(n[k + "_100g"]) ?? 0);
+    if (!(kcal <= 905) || p > 100 || c > 100 || f > 100 || p + c + f > 105 || Math.abs(kcal - 4 * p - 4 * c - 9 * f) > Math.max(20, kcal * .2)) return;
+    let name = String(h.product_name_en || h.product_name || "").replace(/\s+/g, " ").trim(); if (!/\p{L}{2}/u.test(name)) return;
+    if (name === name.toUpperCase()) name = name.toLowerCase(); name = name[0].toUpperCase() + name.slice(1);
+    let brand = [].concat(h.brands ?? [])[0]; brand = String(brand ?? "").split(",")[0].replace(/^\w\w:/, "").replace(/-/g, " ").trim(); if (brand && brand === brand.toLowerCase()) brand = brand.replace(/(^| )\p{L}/gu, x => x.toUpperCase());
+    if (name.length > 45) name = name.slice(0, 45).replace(/\s+\S*$/, "").replace(/[\s,;&(-]+$/, "");
+    if (brand && brand.length < 25 && !words(brand).every(w => words(name).includes(w))) name += ` (${brand})`;
+    const all = words(name); if (!q.every(w => all.some(x => x.startsWith(w)))) return;
+    const g = ok(h.serving_quantity), portion = g >= 1 && g <= 1500 ? [Math.abs(g - 100) < .5 ? "100 g" : "1 serving", r(g)] : [], food = [name, Math.round(kcal), r(p), r(c), r(f), portion[0] === "1 serving" ? portion : []];
+    const k = all.sort().join(" "), row = { food, at, scans: +h.unique_scans_n || 0 }, old = best.get(k);
+    if (!old) best.set(k, row); else if (row.scans > old.scans) best.set(k, { ...row, at: old.at });
+  });
+  return [...best.values()].sort((a, b) => a.at - b.at).slice(0, 40).map(x => x.food);
+}

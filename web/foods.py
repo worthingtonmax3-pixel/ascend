@@ -1,5 +1,6 @@
 """Makes foods.json from two public-domain USDA FoodData Central downloads: python web/foods.py <folder with the two zips>"""
 import collections, csv, glob, io, json, re, sys, zipfile
+import names
 N = {"1008": 0, "208": 0, "1003": 1, "203": 1, "1005": 2, "205": 2, "1004": 3, "204": 3, "1018": 4, "221": 4}
 SKIP_SR = {"3", "10", "13", "17", "35"}  # baby foods, long lists of raw cuts of meat, regional foods
 def table(z, name):
@@ -34,5 +35,6 @@ for pattern, survey in (("*survey_food*.zip", True), ("*sr_legacy*.zip", False))
         for _, t, g in sorted(por[r["fdc_id"]]):
             if t.lower() not in had and len(ps) < 6: had.add(t.lower()); ps += [t, int(g) if g == int(g) else g]
         out.append([name, round(k), *(round(x, 1) for x in (p, c, f)), ps])
+out, _ = names.rename(out)
 json.dump(out, open(sys.argv[2], "w", encoding="utf8", newline="\n"), ensure_ascii=False, separators=(",", ":"))
 print(len(out), "foods")

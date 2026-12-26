@@ -39,11 +39,16 @@ t.hevy = () => {
 t.dates = () => { const x = +new Date(2025, 2, 28, 17, 29); for (const s of ["28 Mar 2025, 17:29", "Mar 28, 2025, 5:29 PM", "March 28, 2025 at 5:29\u202fPM", "2025-03-28 17:29:00"]) assert.equal(+H.when(s), x, s); assert.equal(H.when("soon"), null); assert.equal(H.when("1 Jan 2025, 12:05 AM").getHours(), 0); };
 const F = JSON.parse(fs.readFileSync(new URL("foods.json", import.meta.url), "utf8"));
 t.foods = () => {
-  assert(F.length > 10000); for (const f of F) { assert(f[0] && f[0].length <= 110 && f[1] >= 0 && f[1] <= 905 && f[5].length % 2 === 0, f[0]); for (const [n, g] of L.portionsOf(f)) assert(n && g > 0, f[0]); }
+  assert(F.length > 8000); for (const f of F) { assert(f[0] && f[0].length <= 60 && f[1] >= 0 && f[1] <= 905 && f[5].length % 2 === 0, f[0]); for (const [n, g] of L.portionsOf(f)) assert(n && g > 0, f[0]); }
   const top = q => L.findFoods(F, q).map(i => F[i][0]);
-  for (const [q, want] of [["banana", /^Banana, raw/], ["bananas", /^Banana, raw/], ["big mac", /Big Mac/], ["chicken breast", /^Chicken breast/], ["breast chicken", /^Chicken breast/], ["mcdonalds fries", /McDonald.*fries/i], ["peanut but", /^Peanut butter/], ["greek yogurt", /yogurt.*greek/i], ["white rice", /^Rice, white/i]]) assert(top(q).slice(0, 3).some(n => want.test(n)), q + ": " + top(q).slice(0, 3).join(" / "));
+  for (const [q, want] of [["banana", /^Banana, raw/], ["bananas", /^Banana, raw/], ["big mac", /Big Mac/], ["chicken breast", /^Chicken breast/], ["breast chicken", /^Chicken breast/], ["mcdonalds fries", /McDonald.*fries/i], ["peanut but", /^Peanut butter/], ["greek yogurt", /^Greek yogurt/], ["white rice", /^White rice/]]) assert(top(q).slice(0, 3).some(n => want.test(n)), q + ": " + top(q).slice(0, 3).join(" / "));
   assert.equal(top("zzzz").length, 0); assert.equal(top("").length, 0); assert(top("chicken").length <= 40);
   assert.deepEqual(L.eaten(["x", 200, 10, 5, 2.5, []], 150), { kcal: 300, protein: 15, carbs: 7.5, fat: 3.8 });
+};
+t.online = () => {
+  const n = (k, p, c, f) => ({ "energy-kcal_100g": k, proteins_100g: p, carbohydrates_100g: c, fat_100g: f }), hit = (product_name, nutriments, more = {}) => ({ product_name, nutriments, ...more });
+  const o = L.onlineFoods({ hits: [hit("DORITOS", n(500, 7, 61, 25), { brands: ["xx:frito-lay"], serving_quantity: 28 }), hit("Doritos", n(480, 6, 60, 22), { brands: ["xx:Frito-Lay"], unique_scans_n: 9 }), hit("Doritos", {}), hit("Doritos hot", n(50, 7, 61, 25)), hit("Doritos <b>", n("x", 1, 1, 1)), hit("Salsa", n(35, 1, 7, 0)), hit("Doritos mild", { "energy-kj_100g": 2000, carbohydrates_100g: 61, fat_100g: 25 }), hit("Doritos", n(480, 6, 60, 22), { brands: "Pepsi, Other" }), hit(null, n(1, 0, 0, 0)), {}] }, "doritos");
+  assert.deepEqual(o, [["Doritos (Frito Lay)", 480, 6, 60, 22, []], ["Doritos mild", 478, 0, 61, 25, []], ["Doritos (Pepsi)", 480, 6, 60, 22, []]]); assert.deepEqual(L.onlineFoods({}, "x"), []);
 };
 t.calories = () => {
   const p = { ...L.fresh().profile, heightCm: 178, bodyweightKg: 75 }, g = x => L.suggest({ ...p, ...x }).calorieGoal;

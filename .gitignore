@@ -5,3 +5,4 @@ Payload/
 *.xcodeproj
 sim.txt
 devices.txt
+__pycache__/
