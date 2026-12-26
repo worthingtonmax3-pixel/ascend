@@ -36,6 +36,13 @@ t.hevy = () => {
   assert.throws(() => H.read("a,b\n1,2", d)); assert.throws(() => H.read("", d));
 };
 t.dates = () => { const x = +new Date(2025, 2, 28, 17, 29); for (const s of ["28 Mar 2025, 17:29", "Mar 28, 2025, 5:29 PM", "March 28, 2025 at 5:29\u202fPM", "2025-03-28 17:29:00"]) assert.equal(+H.when(s), x, s); assert.equal(H.when("soon"), null); assert.equal(H.when("1 Jan 2025, 12:05 AM").getHours(), 0); };
+t.scan = () => {
+  const plain = L.readFoods("Chicken breast | 150 g | 248 | 46 | 0 | 5\nRice | 1 cup | 205 kcal | 4.3 g | 45 g | 0,4 g");
+  assert.deepEqual(plain[0], { name: "Chicken breast", portion: "150 g", kcal: 248, protein: 46, carbs: 0, fat: 5 }); assert.equal(plain[1].kcal, 205); assert.equal(plain[1].fat, .4);
+  const table = L.readFoods("Here you go:\n\n| name | portion | calories | protein g | carbs g | fat g |\n|---|---|---|---|---|---|\n| **Large pizza** | 1 | ~1,200 | 50 | 140 | 45 |\n| Fries | 1 | 300\u2013400 | 4 | 45 | 17 |\n| **Total** | | 1,550 | | | |\nEnjoy!");
+  assert.deepEqual(table.map(x => [x.name, x.kcal]), [["Large pizza", 1200], ["Fries", 350]]);
+  assert.equal(L.readFoods("- Egg | 1 | 78")[0].name, "Egg"); assert.equal(L.readFoods("7 Up | 1 can | 140")[0].name, "7 Up"); assert.equal(L.readFoods("I can't see a photo.").length, 0); assert.equal(L.readFoods(L.ASK).length, 0);
+};
 let bad = 0;
 for (const k in t) try { await t[k](); console.log("ok  ", k); } catch (e) { bad++; console.log("FAIL", k, e.message); }
 process.exit(bad ? 1 : 0);
