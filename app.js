@@ -9,7 +9,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 let d, s, broken = false;
 try { const t = localStorage.getItem(KEY); d = t ? L.open(t) : L.fresh(); }
 catch (e) { broken = true; d = L.fresh(); }
-let tab = "today", foodDay = new Date(), cashMonth = new Date(), picked = null, view = null, restEnd = 0, editing = false;
+let plan = null, tab = "today", foodDay = new Date(), cashMonth = new Date(), picked = null, view = null, restEnd = 0, editing = false;
 
 function save() {
   const k = day(), hit = L.lockedIn(L.quests(d, k));
@@ -63,7 +63,9 @@ const pages = {
   },
   train() {
     const n = L.thisWeek(d), goal = d.profile.weeklyWorkouts, h = [...d.workouts].sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
+    const mine = d.routines.map(r => `<div class="row"><button class="item grow" data-a="startmine" data-v="${esc(r.id)}" ${d.active ? "disabled" : ""}><span class="grow"><b>${esc(r.name || "My workout")}</b><br><span class="dim small">${r.exercises.length} exercises</span></span><span style="color:var(--tier);font-weight:600">Start</span></button>${btn("editplan", "Edit", "link", r.id)}</div>`).join("");
     return head("Train") + card(`${n} of ${goal} workouts this week`, bar(n / Math.max(goal, 1)) + (d.active ? btn("workout", `Continue ${esc(d.active.name)}`, "main") : btn("start", "Start an empty workout", "main"))) +
+      card("My workouts", (mine || `<p class="dim">Put in your own plan: the exercises, sets, reps and weight for each workout.</p>`) + btn("newplan", "Make a workout")) +
       (d.active ? "" : `<div class="two">${D.templates.map(t => `<button class="tile" data-a="start" data-v="${t.name}"><b>${t.name}</b><span class="dim small">${t.ids.length} exercises</span></button>`).join("")}</div>`) +
       card("New PRs", (s.prs.slice(0, 5).map(pr).join("") || `<p class="dim">Beat a lift you've logged before and it shows up here.</p>`) + (Object.keys(s.bests).length ? btn("records", "All personal records", "link") : "")) +
       card("History", h.slice(0, 40).map(w => `<button class="item" data-a="past" data-v="${esc(w.id)}"><span class="grow"><b>${esc(w.name)}</b><br><span class="dim small">${date(w.start)}, ${mins(w)} min</span></span><span class="end">${sets(w)} sets<br><span class="dim small">${L.weight(volume(w), d.profile.unit)}</span></span></button>`).join("") || `<p class="dim">Your finished workouts go here.</p>`) + btn("hevy", "Import from Hevy");
@@ -119,7 +121,10 @@ const sheets = {
       e.sets.map((x, j) => `<div class="set ${x.done ? "ok" : ""} ${ex.load === "reps" ? "reps" : ""}"><b class="dim">${j + 1}</b>${ex.load === "reps" ? "" : `<div class="unit"><input data-set="${i},${j},w" ${DEC} value="${x.weightKg ? fmt(L.fromKg(x.weightKg, u), 1).replace(/,/g, "") : ""}" placeholder="0" aria-label="Weight, set ${j + 1}"><span>${ex.load === "bodyweight" ? "+" : ""}${u}</span></div>`}<div class="unit"><input data-set="${i},${j},r" ${INT} value="${x.reps || ""}" placeholder="0" aria-label="Reps, set ${j + 1}"><span>reps</span></div><button data-a="tick" data-v="${i},${j}" aria-pressed="${x.done}" aria-label="Set ${j + 1} done">${icon("check")}</button></div>`).join("") +
       `<div class="row">${btn("addset", "Add set", "link", i)}<span class="grow"></span>${e.sets.length > 1 ? btn("delset", "Remove last", "link", i) : ""}</div>`); }).join("") +
     btn("pickex", "Add exercise") + btn("finish", "Finish workout", "main") + btn("discard", "Discard workout", "danger"); },
-  picker: () => sheetHead("Add exercise", "workout") + `<input id="q" type="search" placeholder="Search exercises" aria-label="Search exercises"><div id="list" style="display:grid;gap:14px"></div>`,
+  plan: () => { const r = d.routines.find(x => x.id === plan), bk = L.book(d), u = d.profile.unit, box = (i, k, v, label, unit, mode) => `<label>${label}<div class="unit"><input data-plan="${i},${k}" ${mode} value="${v || ""}" placeholder="0"><span>${unit}</span></div></label>`;
+    return sheetHead("My workout", "planback") + field("planname", "Name, such as Push day", r.name, 'maxlength="40"') + r.exercises.map((e, i) => { const ex = bk[e.exerciseID]; return card("", `<div class="row"><h2 class="grow">${esc(ex?.name ?? "Exercise")}</h2>${i ? `<button class="icon" data-a="planup" data-v="${i}" aria-label="Move ${esc(ex?.name)} up"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>` : ""}<button class="icon" data-a="plandel" data-v="${i}" aria-label="Remove ${esc(ex?.name)}">${icon("trash")}</button></div><div class="${ex?.load === "reps" ? "two" : "three"}" style="text-align:left">${box(i, "sets", e.sets, "Sets", "", INT)}${box(i, "reps", e.reps, "Reps", "", INT)}${ex?.load === "reps" ? "" : box(i, "weightKg", e.weightKg ? fmt(L.fromKg(e.weightKg, u), 1).replace(/,/g, "") : "", ex?.load === "bodyweight" ? "Added weight" : "Weight", u, DEC)}</div>`); }).join("") +
+    btn("pickex", "Add exercise") + btn("planback", "Save", "main") + btn("delplan", "Delete this workout", "danger") + `<p class="dim small">Leave the weight empty to use what you lifted last time.</p>`; },
+  picker: () => sheetHead("Add exercise", plan ? "planopen" : "workout") + `<input id="q" type="search" placeholder="Search exercises" aria-label="Search exercises"><div id="list" style="display:grid;gap:14px"></div>`,
   foods: () => sheetHead("Add food") + pick("meal", "Meal", MEALS.map(m => [m, cap(m)]), mealNow()) + `<input id="q" type="search" placeholder="Search food" aria-label="Search food">` + btn("newfood", "Type in a new food") + `<div id="list" style="display:grid;gap:14px"></div>`,
   scan: () => sheetHead("Scan a food photo") + card("Snap it", `<p class="dim">Take a photo, let ChatGPT read it, then come back here and paste.</p>${btn("snap", "Take a photo", "main", "", 'style="--c:var(--kcal)"')}${btn("pasteask", "Paste the answer")}${btn("snaphelp", "Set this up once", "link")}`) +
     card("Or use the ChatGPT app", `<p class="dim">Paste the question into ChatGPT with your food photo, then copy its answer and paste it above.</p><div class="two">${btn("copyask", "Copy the question")}<a class="soft" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="color:#fff;text-decoration:none">Open ChatGPT</a></div>`) +
@@ -137,7 +142,7 @@ const sheets = {
     card("", `${r.again ? `<p>${r.again} workouts are already in Ascend, so they are left out.</p>` : ""}${r.skipped ? `<p>${r.skipped} warm-up, timed or empty sets are left out.</p>` : ""}${r.badDates ? `<p style="color:var(--bad)">${r.badDates} rows have a date that could not be read.</p>` : ""}<p class="dim small">Ranks for old workouts use the bodyweight you have now, ${L.weight(d.profile.bodyweightKg, d.profile.unit)}. Dumbbell weights count as one dumbbell.</p>`) +
     (r.custom.length ? card("Tracked without a rank", `<p class="dim">These still count for history and PRs: ${r.custom.map(e => esc(e.name)).join(", ")}.</p>`) : "") + (r.workouts.length ? btn("importhevy", `Add ${r.workouts.length} workouts`, "main") : btn("close", "Done", "main")),
   records: () => sheetHead("Personal records") + card("", Object.values(s.bests).sort((a, b) => b.score - a.score).map(lift).join("")),
-  past: w => { const bk = L.book(d), u = d.profile.unit; return sheetHead(w.name) + `<p class="dim">${date(w.start)}, ${mins(w)} min, ${sets(w)} sets, ${L.weight(volume(w), u)} lifted</p>` + w.exercises.map(e => card(esc(bk[e.exerciseID]?.name ?? "Exercise"), e.sets.map((x, i) => `<div class="row"><span class="grow dim">Set ${i + 1}</span>${bk[e.exerciseID]?.load === "reps" ? `${x.reps} reps` : `${L.weight(x.weightKg, u)} x ${x.reps}`}</div>`).join(""))).join("") + (d.active ? "" : btn("again", "Do this workout again", "main", w.id)) + btn("delpast", "Delete workout", "danger", w.id); },
+  past: w => { const bk = L.book(d), u = d.profile.unit; return sheetHead(w.name) + `<p class="dim">${date(w.start)}, ${mins(w)} min, ${sets(w)} sets, ${L.weight(volume(w), u)} lifted</p>` + w.exercises.map(e => card(esc(bk[e.exerciseID]?.name ?? "Exercise"), e.sets.map((x, i) => `<div class="row"><span class="grow dim">Set ${i + 1}</span>${bk[e.exerciseID]?.load === "reps" ? `${x.reps} reps` : `${L.weight(x.weightKg, u)} x ${x.reps}`}</div>`).join(""))).join("") + (d.active ? "" : btn("again", "Do this workout again", "main", w.id)) + btn("keepplan", "Save to My workouts", "soft", w.id) + btn("delpast", "Delete workout", "danger", w.id); },
   lift: ex => {
     const b = s.bests[ex.id], r = rank(b.score), u = d.profile.unit, p = d.profile;
     const pts = [...d.workouts].sort((a, c) => Date.parse(a.start) - Date.parse(c.start)).map(w => [w.start, Math.max(0, ...w.exercises.filter(e => e.exerciseID === ex.id).flatMap(e => e.sets).filter(x => x.done).map(x => L.measure(ex, x, w.bodyweightKg)))]).filter(x => x[1] > 0);
@@ -217,7 +222,13 @@ const act = {
   delset(v) { d.active.exercises[v].sets.pop(); save(); show("workout", null, true); },
   delex(v) { d.active.exercises.splice(v, 1); save(); show("workout", null, true); },
   tick(v) { const [i, j] = v.split(","), e = d.active.exercises[i], x = e.sets[j], load = L.book(d)[e.exerciseID].load; if (!x.done && (!x.reps || (!x.weightKg && (load === "weight" || load === "perHand")))) return toast(x.reps ? "Enter the weight first." : "Enter your reps first."); x.done = !x.done; if (x.done) restEnd = Date.now() + 12e4; save(); show("workout", null, true); rest(); },
-  addex(v) { d.active.exercises.push(newSets(v)); save(); show("workout"); $("#sheet").scrollTop = 1e6; },
+  newplan() { const r = { id: uid(), name: "", exercises: [] }; d.routines.push(r); plan = r.id; show("plan"); }, editplan(v) { plan = v; show("plan"); }, planopen() { show("plan"); },
+  planback() { const r = d.routines.find(x => x.id === plan); if (!r.exercises.length) { d.routines = d.routines.filter(x => x !== r); if (r.name) toast("Add an exercise to save a workout."); } else if (!r.name.trim()) r.name = "My workout"; plan = null; save(); show(); },
+  delplan() { const id = plan; ask("Delete this workout plan? Workouts you already did stay.", "Delete", () => { plan = null; d.routines = d.routines.filter(x => x.id !== id); save(); draw(); }); },
+  plandel(v) { d.routines.find(x => x.id === plan).exercises.splice(v, 1); save(); show("plan", null, true); }, planup(v) { const l = d.routines.find(x => x.id === plan).exercises; [l[v - 1], l[v]] = [l[v], l[v - 1]]; save(); show("plan", null, true); },
+  startmine(v) { const r = d.routines.find(x => x.id === v); begin(r.name, r.exercises.map(e => e.exerciseID)); d.active.exercises = r.exercises.map(L.planned(d)); save(); show("workout"); },
+  keepplan(v) { const w = d.workouts.find(x => x.id === v), r = L.routineFrom(w); d.routines.push(r); save(); plan = r.id; show("plan"); toast("Saved to My workouts"); },
+  addex(v) { if (plan) { d.routines.find(x => x.id === plan).exercises.push({ exerciseID: v, sets: 3, reps: 10, weightKg: 0 }); save(); show("plan"); $("#sheet").scrollTop = 1e6; return; } d.active.exercises.push(newSets(v)); save(); show("workout"); $("#sheet").scrollTop = 1e6; },
   newex() { const e = { id: "own-" + uid(), name: $("#q").value.trim().slice(0, 60), load: "weight", primary: [], secondary: [], male: 0, female: 0 }; d.customExercises.push(e); act.addex(e.id); },
   discard() { ask("Discard this workout? Its sets are not saved.", "Discard", () => { delete d.active; restEnd = 0; rest(); save(); draw(); }); },
   finish() {
@@ -255,6 +266,8 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-a]")
 document.addEventListener("input", e => {
   const t = e.target;
   if (t.id === "q") list();
+  if (t.id === "planname") { d.routines.find(x => x.id === plan).name = t.value; save(); }
+  if (t.dataset.plan) { const [i, k] = t.dataset.plan.split(","), e = d.routines.find(x => x.id === plan).exercises[i], v = num(t.value); e[k] = k === "weightKg" ? Math.min(L.toKg(v, d.profile.unit), 1500) : Math.min(Math.round(v), k === "sets" ? 20 : 999); save(); }
   if (t.dataset.guess) { view.arg[t.dataset.guess].kcal = Math.min(num(t.value), 9999); $("#sum").textContent = fmt(view.arg.reduce((a, x) => a + x.kcal, 0)); }
   if (t.dataset.set) { const [i, j, f] = t.dataset.set.split(","), x = d.active.exercises[i].sets[j]; if (f === "w") x.weightKg = Math.min(L.toKg(num(t.value), d.profile.unit), 1500); else x.reps = Math.min(Math.round(num(t.value)), 999); save(); }
 });
