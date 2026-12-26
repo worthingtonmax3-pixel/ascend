@@ -30,7 +30,8 @@ jobs:
           D=$(cat sim.txt)
           xcrun simctl bootstatus "$D" -b
           xcrun simctl install "$D" build/sim/Build/Products/Debug-iphonesimulator/Ascend.app
-          shot() { xcrun simctl terminate "$D" app.ascendranked.ios 2>/dev/null || true; xcrun simctl launch "$D" app.ascendranked.ios "${@:2}"; sleep 6; xcrun simctl io "$D" screenshot "out/$1.png"; }
+          shot() { xcrun simctl terminate "$D" app.ascendranked.ios 2>/dev/null || true; xcrun simctl launch "$D" app.ascendranked.ios "${@:2}"; sleep 25; xcrun simctl io "$D" screenshot "out/$1.png"; }
+          shot warm-up; rm out/warm-up.png
           shot 0-welcome
           for t in today train ranks food money; do shot "1-$t" -demo -tab $t; done
           shot 2-widgets -demo -widgets
