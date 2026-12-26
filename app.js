@@ -9,7 +9,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 let d, s, broken = false;
 try { const t = localStorage.getItem(KEY); d = t ? L.open(t) : L.fresh(); }
 catch (e) { broken = true; d = L.fresh(); }
-let plan = null, tab = "today", foodDay = new Date(), cashMonth = new Date(), picked = null, view = null, restEnd = 0, editing = false;
+let plan = null, tab = "home", calMonth = new Date(), foodDay = new Date(), cashMonth = new Date(), picked = null, view = null, restEnd = 0;
 
 function save() {
   const k = day(), hit = L.lockedIn(L.quests(d, k));
@@ -24,7 +24,7 @@ const cash = v => { try { return new Intl.NumberFormat("en", { style: "currency"
 const date = (x, o = { weekday: "short", day: "numeric", month: "short" }) => new Date(x).toLocaleDateString("en", o);
 
 // ---- Small parts
-const PATHS = { today: "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4", train: "M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12", ranks: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM8.5 13.5L12 10l3.5 3.5", food: "M7 3v7a2 2 0 004 0V3M9 12v9M17 21v-7h-2V6c0-2 1-3 2-3z", money: "M12 3v18M16.5 7.5C16 6 14 5.5 12 5.5c-5 0-5.500 6 0 6.500 5.500.500 5.500 6.500 0 6.500-2 0-4-.500-4.500-2",
+const PATHS = { home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z", workout: "M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12", food: "M7 3v7a2 2 0 004 0V3M9 12v9M17 21v-7h-2V6c0-2 1-3 2-3z", money: "M12 3v18M16.5 7.5C16 6 14 5.5 12 5.5c-5 0-5.500 6 0 6.500 5.500.500 5.500 6.500 0 6.500-2 0-4-.500-4.500-2",
   gear: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4M4 12h16", x: "M6 6l12 12M18 6L6 18", check: "M5 12.500l4.500 4.500L19 7.500", left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", trash: "M5 7h14M10 4h4M7 7l1 13h8l1-13" };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
 const bar = (p, c) => `<div class="bar"${c ? ` style="--c:${c}"` : ""}><i style="width:${Math.max(0, Math.min(p || 0, 1)) * 100}%"></i></div>`;
@@ -49,34 +49,23 @@ const mover = (a, label, atEnd) => `<div class="row"><button class="icon" data-a
 
 // ---- Screens
 const pages = {
-  today() {
-    const k = day(), q = L.quests(d, k), r = s.overall, n = L.streak(d.lockedDays), st = d.steps[k] ?? 0, goal = d.profile.stepGoal;
-    const days = Array.from({ length: 7 }, (_, i) => L.addDays(new Date(), i - 6)), top = Math.max(goal, ...days.map(x => d.steps[day(x)] ?? 0), 1), a = L.weekStart();
-    const log = [...d.weighIns].sort((x, y) => Date.parse(x.date) - Date.parse(y.date)), diff = log.length > 1 ? log.at(-1).kg - log[0].kg : null, u = d.profile.unit;
-    return head(d.profile.name ? `Hey, ${d.profile.name}` : "Today", `<button class="icon" data-a="settings" aria-label="Settings">${icon("gear")}</button>`) +
-    `<button class="hero" data-a="tab" data-v="ranks"><div class="row">${emblem(r, 104)}<div class="grow"><div class="big" style="font-size:28px">${r.name}</div><p>${r.next ? `${r.lp} LP, ${100 - r.lp} to ${r.next.name}` : `${r.lp} LP, top rank`}</p></div></div>${bar(r.lp / 100)}<b>${n ? `${n} day${n > 1 ? "s" : ""} locked in` : "Finish 60% of today's goals to start a streak"}</b></button>` +
-    card(`Today's goals: ${q.filter(x => x.done).length} of ${q.length}`, q.map(x => `<button class="item ${x.done ? "done" : ""}" data-a="${x.habit ? "habit" : x.id === "steps" ? "steps" : "tab"}" data-v="${x.habit ? esc(x.id) : "food"}" ${x.habit ? `aria-pressed="${x.done}"` : ""}><span class="grow"><span class="name">${esc(x.name)}</span>${x.habit ? "" : `${bar(x.progress)}<span class="dim small">${x.detail}</span>`}</span><span class="tick">${icon("check")}</span></button>${editing && x.habit ? btn("delhabit", `Delete "${esc(x.name)}"`, "danger", x.id) : ""}`).join("") +
-      (editing ? `<div class="row"><input id="habit" class="grow" placeholder="New habit, such as Read 10 pages" aria-label="New habit" maxlength="60">${btn("addhabit", "Add", "link")}</div>` : "") + btn("edithabits", editing ? "Done editing" : "Edit habits", "link")) +
-    card("Steps", `<div class="row"><p class="grow"><span class="big">${fmt(st)}</span> <span class="dim">of ${fmt(goal)}</span></p>${btn("steps", "Enter", "link")}</div><div class="week">${days.map(x => { const v = d.steps[day(x)] ?? 0; return `<div class="${v >= goal ? "hit" : ""}"><i style="height:${Math.max(4, 66 * v / top)}px"></i>${date(x, { weekday: "narrow" })}</div>`; }).join("")}</div>`) +
-    card("Bodyweight", `<div class="row"><div class="unit grow"><input id="kg" ${DEC} placeholder="${fmt(L.fromKg(d.profile.bodyweightKg, u), 1)}" aria-label="Bodyweight"><span>${u}</span></div>${btn("weigh", "Log", "link")}</div>${diff === null ? "" : `<p class="dim small">${diff < 0 ? "Down" : "Up"} ${L.weight(Math.abs(diff), u)} since ${date(log[0].date)}</p>`}`) +
-    card("Last 12 weeks", `<div class="heat" role="img" aria-label="${d.lockedDays.length} days locked in, all time">${Array.from({ length: 84 }, (_, i) => { const x = L.addDays(a, i - 77), on = d.lockedDays.includes(day(x)); return `<i class="${on ? "on" : ""} ${x > new Date() ? "later" : ""}"></i>`; }).join("")}</div>`);
+  home() {
+    const r = s.overall, mr = picked && s.muscles[picked] !== undefined ? rank(s.muscles[picked]) : null, k = month(calMonth), days = L.gymDays(d, k), n = Object.keys(days).length, now = k === month(new Date());
+    const bests = Object.values(s.bests).sort((a, b) => b.score - a.score), blank = (new Date(calMonth.getFullYear(), calMonth.getMonth(), 1).getDay() + 6) % 7, len = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate();
+    return head(d.profile.name ? `Hey, ${d.profile.name}` : "Home", `<button class="icon" data-a="settings" aria-label="Settings">${icon("gear")}</button>`) +
+      `<section class="hero"><div class="row">${emblem(r, 104)}<div><p>Your rank</p><div class="big">${r.name}</div><b style="color:${r.color}">${r.lp} LP${r.next ? `, ${100 - r.lp} to ${r.next.name}` : ""}</b></div></div>${bar(r.lp / 100)}<div class="body">${body(D.front, "Front")}${body(D.back, "Back")}</div><b style="text-align:center;color:${mr?.color ?? "#fff"}">${picked ? `${L.muscleName(picked)}: ${mr ? `${mr.name}, ${mr.lp} LP` : "not trained yet"}` : "Tap a muscle to see its rank"}</b></section>` +
+      card("", mover("calmonth", date(calMonth, { month: "long", year: "numeric" }), now) + `<p class="center" style="text-align:center"><span class="big">${n}</span> ${n === 1 ? "day" : "days"} at the gym</p><div class="cal">${["M", "T", "W", "T", "F", "S", "S"].map(x => `<span class="dim small" aria-hidden="true">${x}</span>`).join("")}${"<span></span>".repeat(blank)}${Array.from({ length: len }, (_, x) => { const key = `${k}-${String(x + 1).padStart(2, "0")}`, today = key === day() ? " now" : ""; return days[key] ? `<button class="hit${today}" data-a="past" data-v="${esc(days[key])}" aria-label="${x + 1}, went to the gym">${x + 1}</button>` : `<span class="${today}">${x + 1}</span>`; }).join("")}</div>`) +
+      card("My rankings", Object.entries(s.groups).map(([g, v]) => { const x = rank(v); return `<div class="row"><span style="opacity:${v ? 1 : .35}">${emblem(x, 46)}</span><div class="grow"><div class="row"><span class="grow">${g}</span><span class="small" style="color:${v ? x.color : "var(--dim)"}">${v ? `${x.name}, ${x.lp} LP` : "No lift yet"}</span></div>${bar(v ? x.lp / 100 : 0, x.color)}</div></div>`; }).join("") + btn("ladder", "How ranks work", "link")) +
+      card("My PRs", bests.slice(0, 6).map(lift).join("") + (bests.length > 6 ? btn("records", `See all ${bests.length}`, "link") : "") || `<p class="dim">Log a workout and your best lifts show up here.</p>`);
   },
-  train() {
-    const n = L.thisWeek(d), goal = d.profile.weeklyWorkouts, h = [...d.workouts].sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
+  workout() {
+    const h = [...d.workouts].sort((a, b) => Date.parse(b.start) - Date.parse(a.start)), st = d.steps[day()] ?? 0, goal = d.profile.stepGoal, u = d.profile.unit;
     const mine = d.routines.map(r => `<div class="row"><button class="item grow" data-a="startmine" data-v="${esc(r.id)}" ${d.active ? "disabled" : ""}><span class="grow"><b>${esc(r.name || "My workout")}</b><br><span class="dim small">${r.exercises.length} exercises</span></span><span style="color:var(--tier);font-weight:600">Start</span></button>${btn("editplan", "Edit", "link", r.id)}</div>`).join("");
-    return head("Train") + card(`${n} of ${goal} workouts this week`, bar(n / Math.max(goal, 1)) + (d.active ? btn("workout", `Continue ${esc(d.active.name)}`, "main") : btn("start", "Start an empty workout", "main"))) +
-      card("My workouts", (mine || `<p class="dim">Put in your own plan: the exercises, sets, reps and weight for each workout.</p>`) + btn("newplan", "Make a workout")) +
-      (d.active ? "" : `<div class="two">${D.templates.map(t => `<button class="tile" data-a="start" data-v="${t.name}"><b>${t.name}</b><span class="dim small">${t.ids.length} exercises</span></button>`).join("")}</div>`) +
-      card("New PRs", (s.prs.slice(0, 5).map(pr).join("") || `<p class="dim">Beat a lift you've logged before and it shows up here.</p>`) + (Object.keys(s.bests).length ? btn("records", "All personal records", "link") : "")) +
-      card("History", h.slice(0, 40).map(w => `<button class="item" data-a="past" data-v="${esc(w.id)}"><span class="grow"><b>${esc(w.name)}</b><br><span class="dim small">${date(w.start)}, ${mins(w)} min</span></span><span class="end">${sets(w)} sets<br><span class="dim small">${L.weight(volume(w), d.profile.unit)}</span></span></button>`).join("") || `<p class="dim">Your finished workouts go here.</p>`) + btn("hevy", "Import from Hevy");
-  },
-  ranks() {
-    const r = s.overall, top = Object.values(s.bests).filter(b => b.score > 0).sort((a, b) => b.score - a.score), mr = picked && s.muscles[picked] !== undefined ? rank(s.muscles[picked]) : null;
-    return head("Ranks") + `<section class="hero"><div class="row">${emblem(r, 96)}<div><p>Overall rank</p><div class="big">${r.name}</div><b style="color:${r.color}">${r.lp} LP</b></div></div>${bar(r.lp / 100)}<div class="body">${body(D.front, "Front")}${body(D.back, "Back")}</div><b style="text-align:center;color:${mr?.color ?? "#fff"}">${picked ? `${L.muscleName(picked)}: ${mr ? `${mr.name}, ${mr.lp} LP` : "not trained yet"}` : "Tap a muscle to see its rank"}</b></section>` +
-      card("Muscle groups", Object.entries(s.groups).map(([g, v]) => { const k = rank(v); return `<div class="row"><span style="opacity:${v ? 1 : .35}">${emblem(k, 46)}</span><div class="grow"><div class="row"><span class="grow">${g}</span><span class="small" style="color:${v ? k.color : "var(--dim)"}">${v ? `${k.name}, ${k.lp} LP` : "No lift yet"}</span></div>${bar(v ? k.lp / 100 : 0, k.color)}</div></div>`; }).join("")) +
-      card("Best lifts", top.slice(0, 5).map(lift).join("") || `<p class="dim">Log a workout to get your first rank.</p>`) +
-      card("The ladder", `<div class="three">${L.TIERS.map(t => `<div style="opacity:${t.i <= r.i ? 1 : .55}">${emblem(t, 76)}<div class="small" style="color:${t.color};font-weight:700">${t.name}</div></div>`).join("")}</div>`) +
-      card("How ranks work", `<p class="dim">Each lift is compared with your bodyweight and sex. Your best lift for a muscle sets its rank. Your overall rank is the average of the 6 muscle groups, so a group you skip pulls it down. The scale is this app's own, not an official standard.</p>`);
+    return head("Workout") + (d.active ? btn("workout", `Continue ${esc(d.active.name)}`, "main") : btn("start", "Start a workout", "main")) +
+      card("My workouts", (mine || `<p class="dim">Put in your own plan: the exercises, sets, reps and weight for each workout.</p>`) + btn("newplan", "Make a workout") + (d.active ? "" : btn("ready", "Use a ready-made one", "link"))) +
+      card("Steps today", `<div class="row"><p class="grow"><span class="big">${fmt(st)}</span> <span class="dim">of ${fmt(goal)}</span></p>${btn("steps", "Enter", "link")}</div>${bar(st / Math.max(goal, 1), "var(--steps)")}`) +
+      card("Bodyweight", `<div class="row"><div class="unit grow"><input id="kg" ${DEC} placeholder="${fmt(L.fromKg(d.profile.bodyweightKg, u), 1)}" aria-label="Bodyweight"><span>${u}</span></div>${btn("weigh", "Log", "link")}</div>`) +
+      card("Past workouts", (h.slice(0, 40).map(w => `<button class="item" data-a="past" data-v="${esc(w.id)}"><span class="grow"><b>${esc(w.name)}</b><br><span class="dim small">${date(w.start)}, ${mins(w)} min</span></span><span class="end">${sets(w)} sets<br><span class="dim small">${L.weight(volume(w), u)}</span></span></button>`).join("") || `<p class="dim">Your finished workouts go here.</p>`) + btn("hevy", "Import from Hevy"));
   },
   food() {
     const k = day(foodDay), f = L.foodOn(d, k), p = d.profile, left = p.calorieGoal - f.kcal, rows = d.foods.filter(x => day(x.date) === k);
@@ -114,7 +103,7 @@ const sheets = {
     (matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "" : card("Add it to your Home Screen first", `<ol><li>Tap Safari's <b>Share</b> button.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Ascend from its new icon and set it up there.</li></ol><p class="dim small">The Home Screen app keeps its own log, so anything you enter here in Safari does not move over.</p>`)) +
     card("About you", profileFields(d.profile)) + btn("begin", "Start", "main", "", 'style="--c:#7CE3F5"') + `<p class="dim small">Everything you enter stays on this device.</p>`,
   settings: () => { const p = d.profile; return sheetHead("Settings", "savesettings") + card("You", profileFields(p)) +
-    card("Goals", `<div class="two">${field("g-kcal", "Calories a day", p.calorieGoal, INT)}${field("g-protein", "Protein a day, g", p.proteinGoal, INT)}${field("g-steps", "Steps a day", p.stepGoal, INT)}${field("g-week", "Workouts a week", p.weeklyWorkouts, INT)}${field("g-income", "Income a month", p.incomeGoal || "", DEC)}${pick("g-cur", "Currency", ["USD", "EUR", "GBP", "CAD", "AUD", "NZD", "INR", "ZAR", "BRL", "MXN", "PLN", "SEK", "NOK", "DKK", "CHF", "JPY"].map(x => [x, x]), p.currency)}</div>${btn("suggest", "Use suggested food goals", "link")}<p class="dim small">Suggestions come from your body details. Under 18, they never go below what your body needs. They are a starting point, not medical advice.</p>`) + btn("savesettings", "Save", "main") +
+    card("Goals", `<div class="two">${field("g-kcal", "Calories a day", p.calorieGoal, INT)}${field("g-protein", "Protein a day, g", p.proteinGoal, INT)}${field("g-steps", "Steps a day", p.stepGoal, INT)}${field("g-income", "Income a month", p.incomeGoal || "", DEC)}${pick("g-cur", "Currency", ["USD", "EUR", "GBP", "CAD", "AUD", "NZD", "INR", "ZAR", "BRL", "MXN", "PLN", "SEK", "NOK", "DKK", "CHF", "JPY"].map(x => [x, x]), p.currency)}</div>${btn("suggest", "Use suggested food goals", "link")}<p class="dim small">Suggestions come from your body details. Under 18, they never go below what your body needs. They are a starting point, not medical advice.</p>`) + btn("savesettings", "Save", "main") +
     card("Food list", `<p class="dim small">Most foods come from USDA FoodData Central. Real portions and recipes differ, so treat the numbers as estimates.</p>`) +
     card("Backup", `<p class="dim">Your log is only on this device. Save a backup now and then. The iPhone app can open the same file.</p>${btn("backup", "Save a backup")}<label class="soft" style="color:#fff;font-size:16px;cursor:pointer">Restore a backup<input id="restore" type="file" accept=".json,application/json" hidden></label>`); },
   workout: () => { const w = d.active, bk = L.book(d), u = d.profile.unit; return sheetHead(w.name) + `<p class="dim">Started ${new Date(w.start).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" })}. Closing this keeps your workout open.</p>` +
@@ -136,6 +125,8 @@ const sheets = {
   hevycheck: r => sheetHead(r.workouts.length ? "Ready to import" : "Nothing new to import") + (r.workouts.length ? card("", `<div class="three"><div><b class="big">${r.workouts.length}</b><br><span class="dim small">workouts</span></div><div><b class="big">${fmt(r.sets)}</b><br><span class="dim small">sets</span></div><div><b class="big">${new Set(r.workouts.flatMap(w => w.exercises.map(e => e.exerciseID))).size}</b><br><span class="dim small">exercises</span></div></div><p>From ${date(r.workouts[0].start, { day: "numeric", month: "short", year: "numeric" })} to ${date(r.workouts.at(-1).start, { day: "numeric", month: "short", year: "numeric" })}</p>`) : "") +
     card("", `${r.again ? `<p>${r.again} workouts are already in Ascend, so they are left out.</p>` : ""}${r.skipped ? `<p>${r.skipped} warm-up, timed or empty sets are left out.</p>` : ""}${r.badDates ? `<p style="color:var(--bad)">${r.badDates} rows have a date that could not be read.</p>` : ""}<p class="dim small">Ranks for old workouts use the bodyweight you have now, ${L.weight(d.profile.bodyweightKg, d.profile.unit)}. Dumbbell weights count as one dumbbell.</p>`) +
     (r.custom.length ? card("Tracked without a rank", `<p class="dim">These still count for history and PRs: ${r.custom.map(e => esc(e.name)).join(", ")}.</p>`) : "") + (r.workouts.length ? btn("importhevy", `Add ${r.workouts.length} workouts`, "main") : btn("close", "Done", "main")),
+  ready: () => sheetHead("Ready-made workouts") + `<div class="two">${D.templates.map(t => `<button class="tile" data-a="start" data-v="${t.name}"><b>${t.name}</b><span class="dim small">${t.ids.length} exercises</span></button>`).join("")}</div>`,
+  ladder: () => sheetHead("How ranks work") + `<p class="dim">Each lift is compared with your bodyweight and sex. Your best lift for a muscle sets its rank. Your overall rank is the average of the 6 muscle groups, so a group you skip pulls it down. The scale is this app's own, not an official standard.</p>` + card("", `<div class="three">${L.TIERS.map(t => `<div style="opacity:${t.i <= s.overall.i ? 1 : .55}">${emblem(t, 76)}<div class="small" style="color:${t.color};font-weight:700">${t.name}</div></div>`).join("")}</div>`),
   records: () => sheetHead("Personal records") + card("", Object.values(s.bests).sort((a, b) => b.score - a.score).map(lift).join("")),
   past: w => { const bk = L.book(d), u = d.profile.unit; return sheetHead(w.name) + `<p class="dim">${date(w.start)}, ${mins(w)} min, ${sets(w)} sets, ${L.weight(volume(w), u)} lifted</p>` + w.exercises.map(e => card(esc(bk[e.exerciseID]?.name ?? "Exercise"), e.sets.map((x, i) => `<div class="row"><span class="grow dim">Set ${i + 1}</span>${bk[e.exerciseID]?.load === "reps" ? `${x.reps} reps` : `${L.weight(x.weightKg, u)} x ${x.reps}`}</div>`).join(""))).join("") + (d.active ? "" : btn("again", "Do this workout again", "main", w.id)) + btn("keepplan", "Save to My workouts", "soft", w.id) + btn("delpast", "Delete workout", "danger", w.id); },
   lift: ex => {
@@ -165,7 +156,7 @@ function logWeight(kg) { const k = day(); d.weighIns = d.weighIns.filter(w => da
 function draw() {
   const r = s.overall; document.documentElement.style.setProperty("--tier", r.color); document.documentElement.style.setProperty("--dark", r.dark);
   $("#page").innerHTML = (broken ? card("Your log could not be opened", `<p>Nothing was changed or deleted. Save a copy of it, then restore a backup.</p>${btn("rescue", "Save a copy")}`) : "") + pages[tab]();
-  $("#tabs").innerHTML = ["today", "train", "ranks", "food", "money"].map(t => `<button data-a="tab" data-v="${t}" ${t === tab ? 'aria-current="page"' : ""}>${icon(t)}${cap(t)}</button>`).join("");
+  $("#tabs").innerHTML = ["home", "workout", "food", "money"].map(t => `<button data-a="tab" data-v="${t}" ${t === tab ? 'aria-current="page"' : ""}>${icon(t)}${cap(t)}</button>`).join("");
 }
 function show(name, arg, keep) {
   const e = $("#sheet"), y = keep ? e.scrollTop : 0; view = name ? { name, arg } : null;
@@ -206,18 +197,15 @@ function file(name, text) {
 
 // ---- Taps
 const act = {
-  tab(v) { tab = v; picked = null; editing = false; draw(); scrollTo(0, 0); }, close() { show(); }, settings() { show("settings"); }, records() { show("records"); }, hevy() { show("hevy"); },
+  tab(v) { tab = v; picked = null; draw(); scrollTo(0, 0); }, close() { show(); }, settings() { show("settings"); }, records() { show("records"); }, ready() { show("ready"); }, ladder() { show("ladder"); }, calmonth(v) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + +v, 1); draw(); }, hevy() { show("hevy"); },
   importhevy() { const r = view.arg; d.workouts.push(...r.workouts); d.customExercises.push(...r.custom); save(); show(); toast(`${r.workouts.length} workouts added. You are ${s.overall.name}.`); }, repeats() { show("repeats"); }, steps() { show("steps"); }, workout() { show("workout"); }, addfood() { show("foods"); getFoods(); }, pickex() { show("picker"); },
   no() { const b = view.arg.back; b ? show(b.name, b.arg) : show(); }, yes() { const a = view.arg; show(); a.run(); },
-  habit(v) { const h = d.habits.find(x => x.id === v), k = day(); h.days = h.days.includes(k) ? h.days.filter(x => x !== k) : [...h.days, k]; save(); draw(); },
-  edithabits() { editing = !editing; draw(); }, addhabit() { const n = $("#habit").value.trim(); if (n) { d.habits.push({ id: uid(), name: n, icon: "star.fill", days: [] }); save(); draw(); } },
-  delhabit(v) { const h = d.habits.find(x => x.id === v); ask(`Delete the habit "${esc(h.name)}"?`, "Delete", () => { d.habits = d.habits.filter(x => x !== h); save(); draw(); }); },
   savesteps() { d.steps[day()] = Math.min(Math.round(num($("#n-steps").value.replace(/,/g, ""))), 200000); save(); show(); },
   weigh() { const kg = L.toKg(num($("#kg").value), d.profile.unit); if (kg < 30 || kg > 300) return toast("Enter your bodyweight."); logWeight(kg); save(); draw(); toast("Bodyweight logged"); },
   begin() { const p = readProfile(); if (!p) return; d.profile = { ...p, ...L.suggest(p), onboarded: true }; logWeight(p.bodyweightKg); save(); navigator.storage?.persist?.().catch(() => {}); show(); scrollTo(0, 0); },
   savesettings() {
     const p = readProfile(); if (!p) return; const kg = d.profile.bodyweightKg, g = i => num($(i).value.replace(/,(?=\d{3})/g, ""));
-    d.profile = { ...p, calorieGoal: Math.round(g("#g-kcal")) || d.profile.calorieGoal, proteinGoal: Math.round(g("#g-protein")) || d.profile.proteinGoal, stepGoal: Math.round(g("#g-steps")) || d.profile.stepGoal, weeklyWorkouts: Math.min(Math.round(g("#g-week")) || d.profile.weeklyWorkouts, 7), incomeGoal: g("#g-income"), currency: $("#g-cur").value };
+    d.profile = { ...p, calorieGoal: Math.round(g("#g-kcal")) || d.profile.calorieGoal, proteinGoal: Math.round(g("#g-protein")) || d.profile.proteinGoal, stepGoal: Math.round(g("#g-steps")) || d.profile.stepGoal, incomeGoal: g("#g-income"), currency: $("#g-cur").value };
     if (Math.abs(p.bodyweightKg - kg) > .06) logWeight(p.bodyweightKg); else d.profile.bodyweightKg = kg;
     save(); show(); toast("Saved");
   },
@@ -285,7 +273,7 @@ document.addEventListener("change", async e => {
 function rest() { const e = $("#rest"), left = Math.ceil((restEnd - Date.now()) / 1000); e.hidden = !restEnd; if (restEnd) e.innerHTML = `${left > 0 ? `Rest ${Math.trunc(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Rest is over, next set"}${btn("stoprest", left > 0 ? "Skip" : "Close", "")}`; }
 setInterval(() => { if (restEnd) rest(); }, 500);
 let shown = day();
-document.addEventListener("visibilitychange", () => { if (!document.hidden && shown !== day()) { shown = day(); foodDay = new Date(); cashMonth = new Date(); L.repeat(d); save(); if (!view) draw(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && shown !== day()) { shown = day(); foodDay = new Date(); cashMonth = calMonth = new Date(); L.repeat(d); save(); if (!view) draw(); } });
 
 if (!d.profile.onboarded) d.profile.currency = { AU: "AUD", GB: "GBP", CA: "CAD", NZ: "NZD", IN: "INR", ZA: "ZAR", IE: "EUR", DE: "EUR", FR: "EUR", ES: "EUR", IT: "EUR", NL: "EUR" }[navigator.language.split("-").at(-1)] ?? "USD";
 L.repeat(d); save(); draw();
