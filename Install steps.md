@@ -28,8 +28,5 @@ Apple lets free apps run for 7 days at a time. AltStore renews them when it can:
 ## 4. Widgets
 Open Ascend once. Then hold the Home Screen > Edit > Add Widget > Ascend.
 
-## 5. Food photos (optional)
-In Ascend: Settings > Photo calories key. Gemini has a free tier. Paste the key only into the app, never into a chat.
-
 ## Updating
 Download the new `Ascend.ipa` and open it with AltStore in the same way. Your data stays. Make a backup now and then in Ascend > Settings.

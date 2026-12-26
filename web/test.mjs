@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import * as L from "./logic.js";
+import D from "./data.js";
+import * as H from "./hevy.js";
+const w = (id, kg, reps, date, done = true, bw = 80) => ({ id: L.uid(), name: "T", start: date, end: date, bodyweightKg: bw, exercises: [{ id: L.uid(), exerciseID: id, sets: [{ id: L.uid(), weightKg: kg, reps, done }] }] });
+const at = (y, m, d) => new Date(y, m - 1, d, 12);
+const t = {};
+t.oneRep = () => { assert.equal(L.oneRepMax(100, 1), 100); assert.equal(L.oneRepMax(100, 5), 112.5); assert.equal(L.oneRepMax(100, 12), L.oneRepMax(100, 40)); };
+t.tiers = () => { for (const x of L.TIERS) { assert.equal(L.rank(x.floor).i, x.i); assert.equal(L.rank(x.floor).lp, 0); } assert.equal(L.rank(.5499).lp, 99); assert.equal(L.rank(5).lp, 100); };
+t.prs = () => {
+  const d = L.fresh(); d.workouts = [w("bench", 100, 1, "2026-01-01T12:00:00Z"), w("bench", 110, 1, "2026-02-01T12:00:00Z"), w("bench", 105, 1, "2026-03-01T12:00:00Z"), w("bench", 200, 1, "2026-04-01T12:00:00Z", false)];
+  let s = L.stats(d); assert.equal(s.bests.bench.e1rm, 110); assert.equal(s.prs.length, 1); assert.equal(s.prs[0].previous, 100);
+  d.workouts.splice(1, 1); assert.equal(L.stats(d).bests.bench.e1rm, 105);
+};
+t.targets = () => { const b = D.lifts[0]; for (const x of L.TIERS.slice(1)) assert.equal(L.rank(L.score(b, L.measure(b, { weightKg: L.target(x, b, 5, 90, "male"), reps: 5 }, 90), 90, "male")).i, x.i); };
+t.map = () => { const ids = new Set(D.lifts.map(x => x.id)); for (const m of Object.values(L.GROUPS).flat()) { assert(D.lifts.some(x => x.primary.includes(m)), m); assert([...D.front, ...D.back].some(x => x[0] === m), m); } for (const x of D.templates) for (const i of x.ids) assert(ids.has(i), i); };
+t.streak = () => { const n = at(2026, 3, 10); assert.equal(L.streak(["2026-03-09", "2026-03-08"], n), 2); assert.equal(L.streak(["2026-03-10", "2026-03-09"], n), 2); assert.equal(L.streak(["2026-03-08"], n), 0); };
+t.repeat = () => {
+  const d = L.fresh(); d.recurring = [{ id: L.uid(), kind: "income", category: "Job", note: "", amount: 100, day: 31, lastMonth: "2026-01" }];
+  L.repeat(d, at(2026, 4, 15)); assert.deepEqual(d.money.map(m => L.day(m.date)), ["2026-02-28", "2026-03-31"]); L.repeat(d, at(2026, 4, 15)); assert.equal(d.money.length, 2);
+  L.repeat(d, at(2027, 1, 31)); assert.equal(d.recurring[0].lastMonth, "2027-01"); assert.equal(d.money.length, 12);
+};
+t.young = () => { const p = { ...L.fresh().profile, age: 16, bodyweightKg: 70, heightCm: 178, goal: "cut" }; assert.equal(L.suggest(p).calorieGoal, L.suggest({ ...p, goal: "maintain" }).calorieGoal); };
+t.backup = () => { const d = L.fresh(); assert.deepEqual(L.open(JSON.stringify(d)), d); assert.throws(() => L.open("{}")); assert.throws(() => L.open("null")); assert.match(L.stamp(), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/); };
+t.lb = () => { assert.equal(L.weight(L.toKg(315, "lb"), "lb"), "315 lb"); assert.equal(L.num("82,5"), 82.5); assert.equal(L.num("abc"), 0); };
+const HEAD = '"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"\n';
+t.hevy = () => {
+  const row = (title, at, ex, type, kg, reps) => `"${title}","${at}","28 Mar 2025, 18:29","","${ex}",,"said ""easy"", then\nhard",0,"${type}",${kg},${reps},,,\n`;
+  const text = "\uFEFF" + HEAD + row("Push, day 1", "28 Mar 2025, 17:29", "Bench Press (Barbell)", "warmup", 40, 10) + row("Push, day 1", "28 Mar 2025, 17:29", "Bench Press (Barbell)", "normal", 100, 5) + row("Push, day 1", "28 Mar 2025, 17:29", "Pull Up", "normal", "", 8) + row("Push, day 1", "28 Mar 2025, 17:29", "Zottman <Curl>", "failure", 12.5, 9) + row("B", "1 Apr 2025, 7:05", "Plank", "normal", "", "") + row("B", "1 Apr 2025, 7:05", "Squat (Barbell)", "normal", 120, 3);
+  const d = L.fresh(); d.profile.bodyweightKg = 80; const r = H.read(text, d);
+  assert.equal(r.workouts.length, 2); assert.equal(r.skipped, 2); assert.equal(r.sets, 4); assert.equal(r.workouts[0].name, "Push, day 1"); assert.equal(r.custom[0].name, "Zottman <Curl>");
+  assert.equal(d.workouts.length, 0); d.workouts.push(...r.workouts); d.customExercises.push(...r.custom);
+  const s = L.stats(d); assert.equal(s.bests.bench.weightKg, 100); assert(s.bests["pull-up"].score > 0); assert.equal(new Date(d.workouts[0].start).getHours(), 17);
+  const two = H.read(text, d); assert.equal(two.workouts.length, 0); assert.equal(two.again, 2); assert.equal(two.custom.length, 0);
+  assert(Math.abs(H.read(text.replace("weight_kg", "weight_lbs"), L.fresh()).workouts[0].exercises[0].sets[0].weightKg - 45.36) < .01);
+  assert.throws(() => H.read("a,b\n1,2", d)); assert.throws(() => H.read("", d));
+};
+t.dates = () => { const x = +new Date(2025, 2, 28, 17, 29); for (const s of ["28 Mar 2025, 17:29", "Mar 28, 2025, 5:29 PM", "March 28, 2025 at 5:29\u202fPM", "2025-03-28 17:29:00"]) assert.equal(+H.when(s), x, s); assert.equal(H.when("soon"), null); assert.equal(H.when("1 Jan 2025, 12:05 AM").getHours(), 0); };
+let bad = 0;
+for (const k in t) try { await t[k](); console.log("ok  ", k); } catch (e) { bad++; console.log("FAIL", k, e.message); }
+process.exit(bad ? 1 : 0);

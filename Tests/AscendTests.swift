@@ -132,34 +132,4 @@ final class AscendTests: XCTestCase {
         p.goal = .maintain
         XCTAssertEqual(cut, p.suggestedCalories)
     }
-
-    // The replies have the shape that each service documents.
-    private let food = #"{\"items\":[{\"name\":\"Rice\",\"portion\":\"200 g\",\"kcal\":260,\"protein_g\":5,\"carbs_g\":56,\"fat_g\":0.6}],\"confidence\":\"medium\",\"note\":\"Portion size\"}"#
-
-    func testReadsGemini() throws {
-        let raw = #"{"status":"completed","steps":[{"type":"thought","signature":"x"},{"type":"model_output","content":[{"type":"text","text":""# + food + #""}]}]}"#
-        XCTAssertEqual(try FoodAI.read(.gemini, status: 200, data: Data(raw.utf8)).items.first?.kcal, 260)
-    }
-    func testReadsClaude() throws {
-        let raw = #"{"content":[{"type":"thinking","thinking":""},{"type":"text","text":""# + food + #""}],"stop_reason":"end_turn"}"#
-        XCTAssertEqual(try FoodAI.read(.claude, status: 200, data: Data(raw.utf8)).items.first?.name, "Rice")
-    }
-    func testFoodErrors() {
-        func code(_ s: Int, _ body: String = "{}") -> FoodAIError? {
-            do { _ = try FoodAI.read(.gemini, status: s, data: Data(body.utf8)); return nil } catch { return error as? FoodAIError }
-        }
-        XCTAssertEqual(code(401), .badKey)
-        XCTAssertEqual(code(400, "API key not valid"), .badKey)
-        XCTAssertEqual(code(429), .busy)
-        XCTAssertEqual(code(500), .server(500))
-        XCTAssertEqual(code(200), .unreadable)
-    }
-    func testRequestsKeepTheKeyOutOfTheAddress() throws {
-        for p in AIProvider.allCases {
-            let r = try FoodAI.request(p, key: "KEY123", text: "2 eggs", jpeg: Data([1, 2, 3]))
-            XCTAssertFalse(r.url!.absoluteString.contains("KEY123"))
-            XCTAssertTrue(r.allHTTPHeaderFields!.values.contains("KEY123"))
-            XCTAssertTrue(String(decoding: r.httpBody!, as: UTF8.self).contains("AQID"))
-        }
-    }
 }

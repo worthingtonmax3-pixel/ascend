@@ -31,7 +31,6 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSMotionUsageDescription: Ascend counts your steps for your daily goal and widgets.
-        NSCameraUsageDescription: Take a photo of your food to work out its calories.
         CFBundleURLTypes:
           - CFBundleURLName: app.ascendranked.ios
             CFBundleURLSchemes: [ascend]

@@ -1,6 +1,6 @@
 name: Build the iPhone app
 on:
-  push: { branches: [main] }
+  push: { branches: [main], paths-ignore: ["web/**", "**.md"] }
   workflow_dispatch:
 permissions:
   contents: write

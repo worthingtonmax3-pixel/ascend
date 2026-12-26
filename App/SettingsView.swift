@@ -93,7 +93,6 @@ struct SettingsView: View {
                     Picker("Currency", selection: $store.data.profile.currency) {
                         ForEach(Array(Set(["USD", "EUR", "GBP", "CAD", "AUD", "NZD", "INR", "ZAR", "BRL", "MXN", "PLN", "SEK", "NOK", "DKK", "CHF", "JPY", store.profile.currency])).sorted(), id: \.self) { Text($0) }
                     }
-                    NavigationLink("Photo calories key") { KeyView() }
                 }
                 Section {
                     if let file { ShareLink("Save the backup file", item: file) } else { Button("Make a backup") { file = store.exportFile() } }
@@ -120,36 +119,5 @@ struct SettingsView: View {
     }
     private func check(_ n: String, _ ok: Bool) -> some View {
         LabeledContent(n) { Label(ok ? "On" : "Off", systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundStyle(ok ? Color.steps : Color.kcal) }
-    }
-}
-
-struct KeyView: View {
-    @EnvironmentObject private var store: Store
-    @Environment(\.dismiss) private var dismiss
-    @State private var key = ""
-    @State private var saved = false
-
-    var body: some View {
-        let p = store.profile.provider
-        let url = p == .gemini ? "https://aistudio.google.com/apikey" : "https://platform.claude.com/settings/keys"
-        Form {
-            Section {
-                Picker("Service", selection: $store.data.profile.provider) { ForEach(AIProvider.allCases) { Text($0.title).tag($0) } }
-            } footer: {
-                Text(p == .gemini
-                     ? "Google may use what you send on the free tier to improve its products, and people may review it. Keep faces and private things out of the photo."
-                     : "Claude needs prepaid credit. One photo costs well under one cent.")
-            }
-            Section {
-                Link("1. Get a key", destination: URL(string: url)!)
-                SecureField("2. Paste the key here", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button("3. Save the key") { saved = KeyBox.set(key, p); key = ""; if saved { Haptic.win() } }.disabled(key.isEmpty)
-                if saved { Label("Saved on this iPhone", systemImage: "checkmark.circle.fill").foregroundStyle(Color.steps) }
-                if saved { Button("Remove the key", role: .destructive) { KeyBox.set("", p); saved = false } }
-            } footer: { Text("The key is kept in your iPhone's Keychain. Do not share it with anyone.") }
-        }
-        .navigationTitle("Photo calories").navigationBarTitleDisplayMode(.inline)
-        .onAppear { saved = !(KeyBox.get(p) ?? "").isEmpty }
-        .onChange(of: p) { _, n in saved = !(KeyBox.get(n) ?? "").isEmpty; key = "" }
     }
 }

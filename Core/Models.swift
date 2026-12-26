@@ -30,12 +30,6 @@ enum BodyGoal: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-enum AIProvider: String, Codable, CaseIterable, Identifiable {
-    case gemini, claude
-    var id: String { rawValue }
-    var title: String { self == .gemini ? "Gemini (free tier)" : "Claude (paid, tiny cost)" }
-}
-
 struct Profile: Codable, Equatable {
     var name = ""
     var sex: Sex = .male
@@ -50,7 +44,6 @@ struct Profile: Codable, Equatable {
     var stepGoal = 8000
     var weeklyWorkouts = 4
     var incomeGoal = 0.0
-    var provider: AIProvider = .gemini
     var onboarded = false
 
     init() {}
@@ -70,7 +63,6 @@ struct Profile: Codable, Equatable {
         stepGoal = try c.decodeIfPresent(Int.self, forKey: .stepGoal) ?? d.stepGoal
         weeklyWorkouts = try c.decodeIfPresent(Int.self, forKey: .weeklyWorkouts) ?? d.weeklyWorkouts
         incomeGoal = try c.decodeIfPresent(Double.self, forKey: .incomeGoal) ?? d.incomeGoal
-        provider = try c.decodeIfPresent(AIProvider.self, forKey: .provider) ?? d.provider
         onboarded = try c.decodeIfPresent(Bool.self, forKey: .onboarded) ?? d.onboarded
     }
 

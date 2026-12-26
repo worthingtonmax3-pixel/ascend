@@ -1,5 +1,4 @@
 import CoreMotion
-import Security
 import SwiftUI
 import UIKit
 
@@ -57,76 +56,6 @@ final class StepService: ObservableObject {
         await withCheckedContinuation { c in
             pedometer.queryPedometerData(from: from, to: to) { d, _ in c.resume(returning: d?.numberOfSteps.intValue) }
         }
-    }
-}
-
-/// The photo key stays in the iPhone's Keychain. It is not in the backup file.
-enum KeyBox {
-    private static func query(_ p: AIProvider) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "ascend.photo", kSecAttrAccount as String: p.rawValue]
-    }
-    static func get(_ p: AIProvider) -> String? {
-        var q = query(p)
-        q[kSecReturnData as String] = true
-        var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
-        return String(data: d, encoding: .utf8)
-    }
-    @discardableResult static func set(_ key: String, _ p: AIProvider) -> Bool {
-        SecItemDelete(query(p) as CFDictionary)
-        let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !k.isEmpty else { return true }
-        var q = query(p)
-        q[kSecValueData as String] = Data(k.utf8)
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
-    }
-}
-
-enum FoodScanner {
-    static func run(_ provider: AIProvider, text: String, image: UIImage?) async throws -> FoodGuess {
-        guard let key = KeyBox.get(provider), !key.isEmpty else { throw FoodAIError.noKey }
-        let jpeg = image.flatMap { shrink($0, to: 1024).jpegData(compressionQuality: 0.8) }
-        let request = try FoodAI.request(provider, key: key, text: text, jpeg: jpeg)
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            return try FoodAI.read(provider, status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data)
-        } catch let e as URLError {
-            if e.code == .cancelled { throw CancellationError() }
-            throw FoodAIError.offline
-        }
-    }
-
-    /// A smaller picture costs less, and drawing it again drops the place and time it was taken.
-    static func shrink(_ image: UIImage, to side: CGFloat) -> UIImage {
-        let k = min(1, side / max(image.size.width, image.size.height, 1))
-        let size = CGSize(width: image.size.width * k, height: image.size.height * k)
-        let f = UIGraphicsImageRendererFormat()
-        f.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: f).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
-    }
-}
-
-struct CameraPicker: UIViewControllerRepresentable {
-    var done: (UIImage?) -> Void
-    static var available: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
-
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let c = UIImagePickerController()
-        c.sourceType = .camera
-        c.delegate = context.coordinator
-        return c
-    }
-    func updateUIViewController(_ c: UIImagePickerController, context: Context) {}
-    func makeCoordinator() -> Coordinator { Coordinator(done) }
-
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let done: (UIImage?) -> Void
-        init(_ done: @escaping (UIImage?) -> Void) { self.done = done }
-        func imagePickerController(_ p: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            done(info[.originalImage] as? UIImage)
-        }
-        func imagePickerControllerDidCancel(_ p: UIImagePickerController) { done(nil) }
     }
 }
 

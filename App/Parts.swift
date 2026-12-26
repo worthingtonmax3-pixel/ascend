@@ -91,7 +91,7 @@ extension View {
 }
 
 extension Binding where Value == Int {
-    var double: Binding<Double> { Binding<Double>(get: { Double(wrappedValue) }, set: { wrappedValue = Int(min($0, 1_000_000)) }) }
+    var double: Binding<Double> { Binding<Double>(get: { Double(wrappedValue) }, set: { wrappedValue = Int(Swift.min($0, 1_000_000)) }) }
 }
 
 extension Binding where Value == Double {
