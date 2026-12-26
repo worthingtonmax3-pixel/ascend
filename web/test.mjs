@@ -43,6 +43,13 @@ t.scan = () => {
   assert.deepEqual(table.map(x => [x.name, x.kcal]), [["Large pizza", 1200], ["Fries", 350]]);
   assert.equal(L.readFoods("- Egg | 1 | 78")[0].name, "Egg"); assert.equal(L.readFoods("7 Up | 1 can | 140")[0].name, "7 Up"); assert.equal(L.readFoods("I can't see a photo.").length, 0); assert.equal(L.readFoods(L.ASK).length, 0);
 };
+t.plan = () => {
+  const d = L.fresh(); d.workouts = [w("bench", 80, 6, "2026-01-01T12:00:00Z")];
+  const p = L.planned(d); let e = p({ exerciseID: "bench", sets: 4, reps: 8, weightKg: 0 }); assert.equal(e.sets.length, 4); assert.deepEqual([e.sets[3].weightKg, e.sets[3].reps, e.sets[3].done], [80, 8, false]);
+  assert.equal(p({ exerciseID: "bench", sets: 0, reps: 8, weightKg: 90 }).sets[0].weightKg, 90); assert.equal(p({ exerciseID: "squat", sets: 2, reps: 5, weightKg: 0 }).sets[1].weightKg, 0);
+  assert.deepEqual(L.routineFrom(d.workouts[0]).exercises[0], { exerciseID: "bench", sets: 1, reps: 6, weightKg: 0 });
+  const old = L.fresh(); delete old.routines; assert.deepEqual(L.open(JSON.stringify(old)).routines, []);
+};
 let bad = 0;
 for (const k in t) try { await t[k](); console.log("ok  ", k); } catch (e) { bad++; console.log("FAIL", k, e.message); }
 process.exit(bad ? 1 : 0);

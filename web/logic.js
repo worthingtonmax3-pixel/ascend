@@ -99,9 +99,16 @@ export function suggest(p) {
 }
 export const fresh = () => ({
   profile: { name: "", sex: "male", age: 0, heightCm: 0, bodyweightKg: 0, goal: "maintain", unit: "kg", currency: "USD", calorieGoal: 2500, proteinGoal: 140, stepGoal: 8000, weeklyWorkouts: 4, incomeGoal: 0, onboarded: false },
-  workouts: [], foods: [], money: [], recurring: [], steps: {}, weighIns: [], lockedDays: [], customExercises: [],
+  workouts: [], foods: [], money: [], recurring: [], steps: {}, weighIns: [], lockedDays: [], customExercises: [], routines: [],
   habits: [{ id: uid(), name: "Drink enough water", icon: "drop.fill", days: [] }, { id: uid(), name: "Sleep 8 hours", icon: "moon.fill", days: [] }],
 });
+/** A planned exercise as empty sets. With no planned weight, it takes the weight from last time. */
+export const planned = d => e => {
+  const last = [...d.workouts].sort((a, b) => Date.parse(b.start) - Date.parse(a.start)).flatMap(w => w.exercises).find(x => x.exerciseID === e.exerciseID)?.sets ?? [];
+  return { id: uid(), exerciseID: e.exerciseID, sets: Array.from({ length: Math.max(1, e.sets) }, (_, i) => ({ id: uid(), weightKg: e.weightKg || (last[i] ?? last.at(-1))?.weightKg || 0, reps: e.reps || (last[i] ?? last.at(-1))?.reps || 0, done: false })) };
+};
+/** A plan with the sets and reps of a workout that was done, such as one from Hevy. */
+export const routineFrom = w => ({ id: uid(), name: w.name, exercises: w.exercises.map(e => ({ exerciseID: e.exerciseID, sets: e.sets.length, reps: Math.max(...e.sets.map(s => s.reps)), weightKg: 0 })) });
 /** Opens a saved log or a backup file. Throws if the text is something else. */
 export function open(text) {
   const o = JSON.parse(text);
