@@ -1,5 +1,6 @@
 import D from "./data.js";
 import * as L from "./logic.js";
+import * as Hevy from "./hevy.js";
 const { fmt, num, day, month, stamp, uid, rank } = L;
 const $ = s => document.querySelector(s), KEY = "ascend";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -65,7 +66,7 @@ const pages = {
     return head("Train") + card(`${n} of ${goal} workouts this week`, bar(n / Math.max(goal, 1)) + (d.active ? btn("workout", `Continue ${esc(d.active.name)}`, "main") : btn("start", "Start an empty workout", "main"))) +
       (d.active ? "" : `<div class="two">${D.templates.map(t => `<button class="tile" data-a="start" data-v="${t.name}"><b>${t.name}</b><span class="dim small">${t.ids.length} exercises</span></button>`).join("")}</div>`) +
       card("New PRs", (s.prs.slice(0, 5).map(pr).join("") || `<p class="dim">Beat a lift you've logged before and it shows up here.</p>`) + (Object.keys(s.bests).length ? btn("records", "All personal records", "link") : "")) +
-      card("History", h.slice(0, 40).map(w => `<button class="item" data-a="past" data-v="${esc(w.id)}"><span class="grow"><b>${esc(w.name)}</b><br><span class="dim small">${date(w.start)}, ${mins(w)} min</span></span><span class="end">${sets(w)} sets<br><span class="dim small">${L.weight(volume(w), d.profile.unit)}</span></span></button>`).join("") || `<p class="dim">Your finished workouts go here.</p>`);
+      card("History", h.slice(0, 40).map(w => `<button class="item" data-a="past" data-v="${esc(w.id)}"><span class="grow"><b>${esc(w.name)}</b><br><span class="dim small">${date(w.start)}, ${mins(w)} min</span></span><span class="end">${sets(w)} sets<br><span class="dim small">${L.weight(volume(w), d.profile.unit)}</span></span></button>`).join("") || `<p class="dim">Your finished workouts go here.</p>`) + btn("hevy", "Import from Hevy");
   },
   ranks() {
     const r = s.overall, top = Object.values(s.bests).filter(b => b.score > 0).sort((a, b) => b.score - a.score), mr = picked && s.muscles[picked] !== undefined ? rank(s.muscles[picked]) : null;
@@ -124,6 +125,10 @@ const sheets = {
   cash: m => sheetHead(`${m.isNew ? "Add" : "Edit"} ${m.kind === "income" ? "income" : "spending"}`) + card("", field("m-amount", `Amount, ${d.profile.currency}`, m.amount || "", DEC) + pick("m-cat", "Category", CATS[m.kind].map(x => [x, x]), m.category) + field("m-note", "Note", m.note, 'maxlength="80"') + field("m-date", "Date", day(m.date), `type="date" max="${day()}"`) + (m.isNew ? pick("m-repeat", "Repeat", [["no", "Just once"], ["yes", "Every month"]], "no") : "")) + btn("savecash", "Save", "main", "", 'style="--c:var(--money)"') + (m.isNew ? "" : btn("delcash", "Delete", "danger")),
   repeats: () => sheetHead("Monthly items") + d.recurring.map(r => card("", `<div class="row"><div class="grow"><b>${esc(r.note || r.category)}, ${cash(r.amount)}</b><p class="dim small">${r.kind === "income" ? "Income" : "Spending"} on day ${r.day} of each month</p></div>${btn("delrepeat", "Stop", "link", r.id)}</div>`)).join("") + `<p class="dim">Entries that were already added stay.</p>`,
   steps: () => sheetHead("Steps today") + card("", field("n-steps", "Steps", d.steps[day()] || "", INT) + `<p class="dim small">Find the number in the Health app, under Steps.</p>`) + btn("savesteps", "Save", "main", "", 'style="--c:var(--steps)"'),
+  hevy: () => sheetHead("Import from Hevy") + card("In Hevy", `<ol><li>Open <b>Profile</b>, then <b>Settings</b>.</li><li>Tap <b>Export &amp; Import Data</b>, then <b>Export Data</b>.</li><li>Choose <b>Export Workouts</b> and save the file to <b>Files</b>.</li></ol>`) + `<label class="main" style="color:#0C0E13;font-size:16px;cursor:pointer">Choose the Hevy file<input id="hevyfile" type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" hidden></label><p class="dim small">You see what was found before anything is added. Importing the same file twice doesn't add workouts twice.</p>`,
+  hevycheck: r => sheetHead(r.workouts.length ? "Ready to import" : "Nothing new to import") + (r.workouts.length ? card("", `<div class="three"><div><b class="big">${r.workouts.length}</b><br><span class="dim small">workouts</span></div><div><b class="big">${fmt(r.sets)}</b><br><span class="dim small">sets</span></div><div><b class="big">${new Set(r.workouts.flatMap(w => w.exercises.map(e => e.exerciseID))).size}</b><br><span class="dim small">exercises</span></div></div><p>From ${date(r.workouts[0].start, { day: "numeric", month: "short", year: "numeric" })} to ${date(r.workouts.at(-1).start, { day: "numeric", month: "short", year: "numeric" })}</p>`) : "") +
+    card("", `${r.again ? `<p>${r.again} workouts are already in Ascend, so they are left out.</p>` : ""}${r.skipped ? `<p>${r.skipped} warm-up, timed or empty sets are left out.</p>` : ""}${r.badDates ? `<p style="color:var(--bad)">${r.badDates} rows have a date that could not be read.</p>` : ""}<p class="dim small">Ranks for old workouts use the bodyweight you have now, ${L.weight(d.profile.bodyweightKg, d.profile.unit)}. Dumbbell weights count as one dumbbell.</p>`) +
+    (r.custom.length ? card("Tracked without a rank", `<p class="dim">These still count for history and PRs: ${r.custom.map(e => esc(e.name)).join(", ")}.</p>`) : "") + (r.workouts.length ? btn("importhevy", `Add ${r.workouts.length} workouts`, "main") : btn("close", "Done", "main")),
   records: () => sheetHead("Personal records") + card("", Object.values(s.bests).sort((a, b) => b.score - a.score).map(lift).join("")),
   past: w => { const bk = L.book(d), u = d.profile.unit; return sheetHead(w.name) + `<p class="dim">${date(w.start)}, ${mins(w)} min, ${sets(w)} sets, ${L.weight(volume(w), u)} lifted</p>` + w.exercises.map(e => card(esc(bk[e.exerciseID]?.name ?? "Exercise"), e.sets.map((x, i) => `<div class="row"><span class="grow dim">Set ${i + 1}</span>${bk[e.exerciseID]?.load === "reps" ? `${x.reps} reps` : `${L.weight(x.weightKg, u)} x ${x.reps}`}</div>`).join(""))).join("") + (d.active ? "" : btn("again", "Do this workout again", "main", w.id)) + btn("delpast", "Delete workout", "danger", w.id); },
   lift: ex => {
@@ -184,7 +189,8 @@ function file(name, text) {
 
 // ---- Taps
 const act = {
-  tab(v) { tab = v; picked = null; editing = false; draw(); scrollTo(0, 0); }, close() { show(); }, settings() { show("settings"); }, records() { show("records"); }, repeats() { show("repeats"); }, steps() { show("steps"); }, workout() { show("workout"); }, addfood() { show("foods"); }, pickex() { show("picker"); },
+  tab(v) { tab = v; picked = null; editing = false; draw(); scrollTo(0, 0); }, close() { show(); }, settings() { show("settings"); }, records() { show("records"); }, hevy() { show("hevy"); },
+  importhevy() { const r = view.arg; d.workouts.push(...r.workouts); d.customExercises.push(...r.custom); save(); show(); toast(`${r.workouts.length} workouts added. You are ${s.overall.name}.`); }, repeats() { show("repeats"); }, steps() { show("steps"); }, workout() { show("workout"); }, addfood() { show("foods"); }, pickex() { show("picker"); },
   no() { const b = view.arg.back; b ? show(b.name, b.arg) : show(); }, yes() { const a = view.arg; show(); a.run(); },
   habit(v) { const h = d.habits.find(x => x.id === v), k = day(); h.days = h.days.includes(k) ? h.days.filter(x => x !== k) : [...h.days, k]; save(); draw(); },
   edithabits() { editing = !editing; draw(); }, addhabit() { const n = $("#habit").value.trim(); if (n) { d.habits.push({ id: uid(), name: n, icon: "star.fill", days: [] }); save(); draw(); } },
@@ -240,6 +246,9 @@ document.addEventListener("input", e => {
 
 document.addEventListener("change", async e => {
   if (e.target.id === "p-unit") { const w = $("#p-weight"), to = e.target.value, from = $("#p-u").textContent, v = num(w.value); if (v && from !== to) w.value = fmt(L.fromKg(L.toKg(v, from), to), 1); $("#p-u").textContent = to; }
+  if (e.target.id === "hevyfile" && e.target.files[0]) {
+    try { show("hevycheck", Hevy.read(await e.target.files[0].text(), d)); } catch (x) { toast(x.message); e.target.value = ""; }
+  }
   if (e.target.id === "restore" && e.target.files[0]) {
     try { const n = L.open(await e.target.files[0].text()); ask("Replace what is on this device with the backup?", "Replace", () => { const old = localStorage.getItem(KEY); if (old) try { localStorage.setItem(KEY + "-before-restore", old); } catch (x) {} d = n; broken = false; L.repeat(d); save(); draw(); toast("Your backup is restored."); }); }
     catch (x) { toast("That file is not an Ascend backup. Nothing was changed."); }
