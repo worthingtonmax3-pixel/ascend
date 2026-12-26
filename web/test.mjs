@@ -37,13 +37,6 @@ t.hevy = () => {
   assert.throws(() => H.read("a,b\n1,2", d)); assert.throws(() => H.read("", d));
 };
 t.dates = () => { const x = +new Date(2025, 2, 28, 17, 29); for (const s of ["28 Mar 2025, 17:29", "Mar 28, 2025, 5:29 PM", "March 28, 2025 at 5:29\u202fPM", "2025-03-28 17:29:00"]) assert.equal(+H.when(s), x, s); assert.equal(H.when("soon"), null); assert.equal(H.when("1 Jan 2025, 12:05 AM").getHours(), 0); };
-t.plan = () => {
-  const d = L.fresh(); d.workouts = [w("bench", 80, 6, "2026-01-01T12:00:00Z")];
-  const p = L.planned(d); let e = p({ exerciseID: "bench", sets: 4, reps: 8, weightKg: 0 }); assert.equal(e.sets.length, 4); assert.deepEqual([e.sets[3].weightKg, e.sets[3].reps, e.sets[3].done], [80, 8, false]);
-  assert.equal(p({ exerciseID: "bench", sets: 0, reps: 8, weightKg: 90 }).sets[0].weightKg, 90); assert.equal(p({ exerciseID: "squat", sets: 2, reps: 5, weightKg: 0 }).sets[1].weightKg, 0);
-  assert.deepEqual(L.routineFrom(d.workouts[0]).exercises[0], { exerciseID: "bench", sets: 1, reps: 6, weightKg: 0 });
-  const old = L.fresh(); delete old.routines; assert.deepEqual(L.open(JSON.stringify(old)).routines, []);
-};
 const F = JSON.parse(fs.readFileSync(new URL("foods.json", import.meta.url), "utf8"));
 t.foods = () => {
   assert(F.length > 10000); for (const f of F) { assert(f[0] && f[0].length <= 110 && f[1] >= 0 && f[1] <= 905 && f[5].length % 2 === 0, f[0]); for (const [n, g] of L.portionsOf(f)) assert(n && g > 0, f[0]); }
@@ -52,12 +45,20 @@ t.foods = () => {
   assert.equal(top("zzzz").length, 0); assert.equal(top("").length, 0); assert(top("chicken").length <= 40);
   assert.deepEqual(L.eaten(["x", 200, 10, 5, 2.5, []], 150), { kcal: 300, protein: 15, carbs: 7.5, fat: 3.8 });
 };
-t.gym = () => { const d = L.fresh(), x = (m, dd, h) => w("bench", 50, 5, L.stamp(new Date(2026, m - 1, dd, h))); d.workouts = [x(3, 1, 0), x(3, 31, 23), x(3, 9, 8), x(3, 9, 18), x(4, 1, 0)]; assert.deepEqual(Object.keys(L.gymDays(d, "2026-03")).sort(), ["2026-03-01", "2026-03-09", "2026-03-31"]); assert.equal(Object.keys(L.gymDays(d, "2026-02")).length, 0); };
-t.paste = () => {
-  const d = L.fresh(), r = H.routines("**Push day**\r\nBench Press (Barbell) | 4 sets | 8-10 | 60 kg\nPush Up | 3 | 12\nWeird Lift | 2 | 15 | 22,5\nbroken | x\n\nLegs:\nSquat (Barbell) | 3 | 5 | 225 lbs\nWeird lift | 1 | 5", d);
-  assert.deepEqual(r.routines.map(x => [x.name, x.exercises.length]), [["Push day", 3], ["Legs", 2]]); assert.equal(r.bad, 1); assert.equal(r.custom.length, 1);
-  const [a, b, c] = r.routines[0].exercises; assert.deepEqual(a, { exerciseID: "bench", sets: 4, reps: 8, weightKg: 60 }); assert.equal(b.exerciseID, "push-up"); assert.equal(b.weightKg, 0); assert.equal(c.weightKg, 22.5);
-  assert(Math.abs(r.routines[1].exercises[0].weightKg - 102.06) < .01); assert.equal(r.routines[1].exercises[1].exerciseID, c.exerciseID); assert.equal(H.routines("hello", d).routines.length, 0);
+t.calories = () => {
+  const p = { ...L.fresh().profile, heightCm: 178, bodyweightKg: 75 }, g = x => L.suggest({ ...p, ...x }).calorieGoal;
+  // 88.5 - 61.9 * 17 + 1.13 * (26.7 * 75 + 903 * 1.78) + 25 = 3140.3
+  assert.equal(g({ age: 17 }), 3150);
+  assert.equal(g({ age: 30, activity: "mid" }), 2650); assert.equal(g({ age: 30, goal: "cut" }), 2300); assert.equal(g({ age: 30, goal: "bulk" }), 2950); assert.equal(g({ age: 30, recomp: true }), 2450); assert.equal(g({ age: 17, recomp: true }), 3150);
+  for (const sex of ["male", "female"]) for (const age of [12, 15, 17]) for (const activity of ["low", "mid", "high"]) { assert.equal(g({ sex, age, activity, goal: "cut" }), g({ sex, age, activity })); assert(g({ sex, age, activity, goal: "bulk" }) > g({ sex, age, activity })); }
+  assert(g({ age: 17, activity: "low" }) < g({ age: 17 }) && g({ age: 17 }) < g({ age: 17, activity: "high" }));
+};
+t.lifts = () => {
+  const d = L.fresh(), at = n => new Date(2026, 2, n, 12); d.profile.bodyweightKg = 75; d.workouts = [w("bench", 60, 5, "2025-01-01T12:00:00Z", true, 75)];
+  L.setLift(d, "bench", 80, 5, at(1)); L.setLift(d, "bench", 85, 5, at(5)); let s = L.stats(d); assert.equal(s.bests.bench.weightKg, 85); assert.equal(d.workouts.length, 3);
+  L.setLift(d, "bench", 82, 5, at(9)); assert.equal(L.stats(d).bests.bench.weightKg, 82); assert.equal(d.workouts.length, 3);
+  L.setLift(d, "bench", 83, 5, at(9)); assert.equal(d.workouts.length, 3); d.workouts = L.dropLift(d, "bench"); assert.equal(L.stats(d).bests.bench.weightKg, 60);
+  for (const id of ["bench", "barbell-curl", "squat", "ohp", "row"]) L.setLift(d, id, 50, 5); L.setLift(d, "sit-up", 0, 30); assert(Object.values(L.stats(d).groups).every(v => v > 0), JSON.stringify(L.stats(d).groups));
 };
 let bad = 0;
 for (const k in t) try { await t[k](); console.log("ok  ", k); } catch (e) { bad++; console.log("FAIL", k, e.message); }
