@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import assert from "node:assert/strict";
 import * as L from "./logic.js";
 import D from "./data.js";
@@ -36,19 +37,20 @@ t.hevy = () => {
   assert.throws(() => H.read("a,b\n1,2", d)); assert.throws(() => H.read("", d));
 };
 t.dates = () => { const x = +new Date(2025, 2, 28, 17, 29); for (const s of ["28 Mar 2025, 17:29", "Mar 28, 2025, 5:29 PM", "March 28, 2025 at 5:29\u202fPM", "2025-03-28 17:29:00"]) assert.equal(+H.when(s), x, s); assert.equal(H.when("soon"), null); assert.equal(H.when("1 Jan 2025, 12:05 AM").getHours(), 0); };
-t.scan = () => {
-  const plain = L.readFoods("Chicken breast | 150 g | 248 | 46 | 0 | 5\nRice | 1 cup | 205 kcal | 4.3 g | 45 g | 0,4 g");
-  assert.deepEqual(plain[0], { name: "Chicken breast", portion: "150 g", kcal: 248, protein: 46, carbs: 0, fat: 5 }); assert.equal(plain[1].kcal, 205); assert.equal(plain[1].fat, .4);
-  const table = L.readFoods("Here you go:\n\n| name | portion | calories | protein g | carbs g | fat g |\n|---|---|---|---|---|---|\n| **Large pizza** | 1 | ~1,200 | 50 | 140 | 45 |\n| Fries | 1 | 300\u2013400 | 4 | 45 | 17 |\n| **Total** | | 1,550 | | | |\nEnjoy!");
-  assert.deepEqual(table.map(x => [x.name, x.kcal]), [["Large pizza", 1200], ["Fries", 350]]);
-  assert.equal(L.readFoods("- Egg | 1 | 78")[0].name, "Egg"); assert.equal(L.readFoods("7 Up | 1 can | 140")[0].name, "7 Up"); assert.equal(L.readFoods("I can't see a photo.").length, 0); assert.equal(L.readFoods(L.ASK).length, 0);
-};
 t.plan = () => {
   const d = L.fresh(); d.workouts = [w("bench", 80, 6, "2026-01-01T12:00:00Z")];
   const p = L.planned(d); let e = p({ exerciseID: "bench", sets: 4, reps: 8, weightKg: 0 }); assert.equal(e.sets.length, 4); assert.deepEqual([e.sets[3].weightKg, e.sets[3].reps, e.sets[3].done], [80, 8, false]);
   assert.equal(p({ exerciseID: "bench", sets: 0, reps: 8, weightKg: 90 }).sets[0].weightKg, 90); assert.equal(p({ exerciseID: "squat", sets: 2, reps: 5, weightKg: 0 }).sets[1].weightKg, 0);
   assert.deepEqual(L.routineFrom(d.workouts[0]).exercises[0], { exerciseID: "bench", sets: 1, reps: 6, weightKg: 0 });
   const old = L.fresh(); delete old.routines; assert.deepEqual(L.open(JSON.stringify(old)).routines, []);
+};
+const F = JSON.parse(fs.readFileSync(new URL("foods.json", import.meta.url), "utf8"));
+t.foods = () => {
+  assert(F.length > 10000); for (const f of F) { assert(f[0] && f[0].length <= 110 && f[1] >= 0 && f[1] <= 905 && f[5].length % 2 === 0, f[0]); for (const [n, g] of L.portionsOf(f)) assert(n && g > 0, f[0]); }
+  const top = q => L.findFoods(F, q).map(i => F[i][0]);
+  for (const [q, want] of [["banana", /^Banana, raw/], ["bananas", /^Banana, raw/], ["big mac", /Big Mac/], ["chicken breast", /^Chicken breast/], ["breast chicken", /^Chicken breast/], ["mcdonalds fries", /McDonald.*fries/i], ["peanut but", /^Peanut butter/], ["greek yogurt", /yogurt.*greek/i], ["white rice", /^Rice, white/i]]) assert(top(q).slice(0, 3).some(n => want.test(n)), q + ": " + top(q).slice(0, 3).join(" / "));
+  assert.equal(top("zzzz").length, 0); assert.equal(top("").length, 0); assert(top("chicken").length <= 40);
+  assert.deepEqual(L.eaten(["x", 200, 10, 5, 2.5, []], 150), { kcal: 300, protein: 15, carbs: 7.5, fat: 3.8 });
 };
 let bad = 0;
 for (const k in t) try { await t[k](); console.log("ok  ", k); } catch (e) { bad++; console.log("FAIL", k, e.message); }

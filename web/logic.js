@@ -117,24 +117,18 @@ export function open(text) {
   return { ...f, ...o, profile: { ...f.profile, ...o.profile } };
 }
 
-export const ASK = `Look at my food photo and estimate what is in it.
-Reply with one line for each food, in exactly this format, and nothing else:
-name | portion | calories | protein g | carbs g | fat g
-Example: Chicken breast | 150 g | 248 | 46 | 0 | 5
-Use one number in each place, not a range. Do not add a total.`;
-/** Reads the lines that ASK asks for, also when they come back as a table. */
-export function readFoods(text) {
-  const val = s => {
-    const ns = [...String(s ?? "").replace(/(\d)[,\u202f\u00a0 ](?=\d{3}(\D|$))/g, "$1").replace(/(\d),(\d)/g, "$1.$2").matchAll(/\d+(\.\d+)?/g)].map(m => +m[0]);
-    const range = /\d\s*(-|\u2013|\u2014|to)\s*\d/.test(s ?? "");
-    return ns.length ? Math.min(range && ns.length > 1 ? (ns[0] + ns[1]) / 2 : ns[0], 9999) : null;
-  };
-  const out = [];
-  for (const line of String(text).split("\n")) {
-    const c = line.replace(/[*`]/g, "").trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(x => x.trim());
-    const name = c[0].replace(/^(\d+[.)]|[-\u2022])\s+/, ""), kcal = val(c[2]);
-    if (c.length < 3 || !name || kcal === null || /^(total|example)\b/i.test(name)) continue;
-    out.push({ name: name.slice(0, 80), portion: c[1].slice(0, 40), kcal, protein: val(c[3]) ?? 0, carbs: val(c[4]) ?? 0, fat: val(c[5]) ?? 0 });
-  }
-  return out.slice(0, 30);
+const words = s => s.toLowerCase().replace(/['\u2019]/g, "").split(/[^a-z0-9%]+/).filter(Boolean).map(w => w.length > 3 ? w.replace(/(?<!s)s$/, "") : w);
+/** Best matches first. A food is [name, kcal, protein, carbs, fat, [portion, grams, ...]], for 100 g. */
+export function findFoods(list, text, most = 40) {
+  const q = words(text), hits = [];
+  if (!q.length) return hits;
+  list.forEach((f, i) => {
+    const w = f.words ??= words(f[0]), lead = f.lead ??= words(f[0].split(",")[0]).join(" "); let score = w.length;
+    for (const x of q) { let at = w.indexOf(x); if (at < 0) { at = w.findIndex(y => y.startsWith(x)); if (at < 0) return; score += 3; } score += at * 2; }
+    if (lead === q.join(" ")) score -= 12;
+    hits.push([score, i]);
+  });
+  return hits.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, most).map(h => h[1]);
 }
+export const portionsOf = f => [...Array.from({ length: f[5].length / 2 }, (_, i) => [f[5][i * 2], f[5][i * 2 + 1]]), ["100 g", 100], ["1 g", 1]];
+export const eaten = (f, grams) => { const r = x => Math.round(x * grams / 10) / 10; return { kcal: Math.round(f[1] * grams / 100), protein: r(f[2]), carbs: r(f[3]), fat: r(f[4]) }; };
