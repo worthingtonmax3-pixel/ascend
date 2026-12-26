@@ -132,3 +132,5 @@ export function findFoods(list, text, most = 40) {
 }
 export const portionsOf = f => [...Array.from({ length: f[5].length / 2 }, (_, i) => [f[5][i * 2], f[5][i * 2 + 1]]), ["100 g", 100], ["1 g", 1]];
 export const eaten = (f, grams) => { const r = x => Math.round(x * grams / 10) / 10; return { kcal: Math.round(f[1] * grams / 100), protein: r(f[2]), carbs: r(f[3]), fat: r(f[4]) }; };
+/** The days of a month with a finished workout, each with that workout's id. Two workouts in a day count once. */
+export const gymDays = (d, k) => Object.fromEntries(d.workouts.filter(w => month(w.start) === k).map(w => [day(w.start), w.id]));

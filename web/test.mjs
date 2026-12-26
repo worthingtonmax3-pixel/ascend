@@ -52,6 +52,7 @@ t.foods = () => {
   assert.equal(top("zzzz").length, 0); assert.equal(top("").length, 0); assert(top("chicken").length <= 40);
   assert.deepEqual(L.eaten(["x", 200, 10, 5, 2.5, []], 150), { kcal: 300, protein: 15, carbs: 7.5, fat: 3.8 });
 };
+t.gym = () => { const d = L.fresh(), x = (m, dd, h) => w("bench", 50, 5, L.stamp(new Date(2026, m - 1, dd, h))); d.workouts = [x(3, 1, 0), x(3, 31, 23), x(3, 9, 8), x(3, 9, 18), x(4, 1, 0)]; assert.deepEqual(Object.keys(L.gymDays(d, "2026-03")).sort(), ["2026-03-01", "2026-03-09", "2026-03-31"]); assert.equal(Object.keys(L.gymDays(d, "2026-02")).length, 0); };
 let bad = 0;
 for (const k in t) try { await t[k](); console.log("ok  ", k); } catch (e) { bad++; console.log("FAIL", k, e.message); }
 process.exit(bad ? 1 : 0);
