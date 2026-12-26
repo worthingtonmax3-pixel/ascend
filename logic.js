@@ -92,23 +92,20 @@ export function repeat(d, now = new Date()) {
     r.lastMonth = month(due);
   }
 }
-/** Mifflin-St Jeor. Under 18 it never suggests eating less than the body needs. */
+/** Calories used in a day: Mifflin-St Jeor for adults, and the US Institute of Medicine's equations for ages 10 to 18, who also grow.
+    Under 18 it never suggests eating less than that. */
 export function suggest(p) {
-  const kcal = (10 * p.bodyweightKg + 6.25 * p.heightCm - 5 * p.age + (p.sex === "male" ? 5 : -161)) * 1.5 + (p.goal === "bulk" ? 300 : p.goal === "cut" && p.age >= 18 ? -350 : 0);
-  return { calorieGoal: Math.max(Math.round(kcal / 50) * 50, p.sex === "male" ? 1700 : 1400), proteinGoal: Math.round(p.bodyweightKg * 1.8 / 5) * 5 };
+  const male = p.sex === "male", m = p.heightCm / 100, kg = p.bodyweightKg, a = { low: 0, mid: 1, high: 2 }[p.activity] ?? 1;
+  const used = p.age < 19 ? (male ? 88.5 - 61.9 * p.age + [1, 1.13, 1.26][a] * (26.7 * kg + 903 * m) : 135.3 - 30.8 * p.age + [1, 1.16, 1.31][a] * (10 * kg + 934 * m)) + 25
+    : (10 * kg + 625 * m - 5 * p.age + (male ? 5 : -161)) * [1.4, 1.55, 1.725][a];
+  const kcal = used + (p.goal === "bulk" ? 300 : p.goal === "cut" && p.age >= 18 ? -350 : p.recomp && p.age >= 18 ? -200 : 0);
+  return { calorieGoal: Math.max(Math.round(kcal / 50) * 50, male ? 1700 : 1400), proteinGoal: Math.round(kg * 1.8 / 5) * 5 };
 }
 export const fresh = () => ({
   profile: { name: "", sex: "male", age: 0, heightCm: 0, bodyweightKg: 0, goal: "maintain", unit: "kg", currency: "USD", calorieGoal: 2500, proteinGoal: 140, stepGoal: 8000, weeklyWorkouts: 4, incomeGoal: 0, onboarded: false },
   workouts: [], foods: [], money: [], recurring: [], steps: {}, weighIns: [], lockedDays: [], customExercises: [], routines: [],
   habits: [{ id: uid(), name: "Drink enough water", icon: "drop.fill", days: [] }, { id: uid(), name: "Sleep 8 hours", icon: "moon.fill", days: [] }],
 });
-/** A planned exercise as empty sets. With no planned weight, it takes the weight from last time. */
-export const planned = d => e => {
-  const last = [...d.workouts].sort((a, b) => Date.parse(b.start) - Date.parse(a.start)).flatMap(w => w.exercises).find(x => x.exerciseID === e.exerciseID)?.sets ?? [];
-  return { id: uid(), exerciseID: e.exerciseID, sets: Array.from({ length: Math.max(1, e.sets) }, (_, i) => ({ id: uid(), weightKg: e.weightKg || (last[i] ?? last.at(-1))?.weightKg || 0, reps: e.reps || (last[i] ?? last.at(-1))?.reps || 0, done: false })) };
-};
-/** A plan with the sets and reps of a workout that was done, such as one from Hevy. */
-export const routineFrom = w => ({ id: uid(), name: w.name, exercises: w.exercises.map(e => ({ exerciseID: e.exerciseID, sets: e.sets.length, reps: Math.max(...e.sets.map(s => s.reps)), weightKg: 0 })) });
 /** Opens a saved log or a backup file. Throws if the text is something else. */
 export function open(text) {
   const o = JSON.parse(text);
@@ -132,5 +129,11 @@ export function findFoods(list, text, most = 40) {
 }
 export const portionsOf = f => [...Array.from({ length: f[5].length / 2 }, (_, i) => [f[5][i * 2], f[5][i * 2 + 1]]), ["100 g", 100], ["1 g", 1]];
 export const eaten = (f, grams) => { const r = x => Math.round(x * grams / 10) / 10; return { kcal: Math.round(f[1] * grams / 100), protein: r(f[2]), carbs: r(f[3]), fat: r(f[4]) }; };
-/** The days of a month with a finished workout, each with that workout's id. Two workouts in a day count once. */
-export const gymDays = (d, k) => Object.fromEntries(d.workouts.filter(w => month(w.start) === k).map(w => [day(w.start), w.id]));
+const typed = (w, id) => w.name === "My lift" && w.exercises[0]?.exerciseID === id;
+/** Keeps a best set that was typed in. A lower one corrects the last one that was typed, so mistakes can be fixed. */
+export function setLift(d, id, weightKg, reps, now = new Date()) {
+  const ex = book(d)[id], value = s => measure(ex, s, d.profile.bodyweightKg), k = day(now);
+  d.workouts = d.workouts.filter(w => !typed(w, id) || (day(w.start) !== k && measure(ex, w.exercises[0].sets[0], w.bodyweightKg) <= value({ weightKg, reps })));
+  d.workouts.push({ id: uid(), name: "My lift", start: stamp(now), end: stamp(now), bodyweightKg: d.profile.bodyweightKg, exercises: [{ id: uid(), exerciseID: id, sets: [{ id: uid(), weightKg, reps, done: true }] }] });
+}
+export const dropLift = (d, id) => d.workouts.filter(w => !typed(w, id));

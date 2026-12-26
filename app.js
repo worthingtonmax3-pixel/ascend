@@ -9,7 +9,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 let d, s, broken = false;
 try { const t = localStorage.getItem(KEY); d = t ? L.open(t) : L.fresh(); }
 catch (e) { broken = true; d = L.fresh(); }
-let plan = null, tab = "home", calMonth = new Date(), foodDay = new Date(), cashMonth = new Date(), picked = null, view = null, restEnd = 0;
+let tab = "home", foodDay = new Date(), cashMonth = new Date(), picked = null, view = null;
 
 function save() {
   const k = day(), hit = L.lockedIn(L.quests(d, k));
@@ -24,7 +24,7 @@ const cash = v => { try { return new Intl.NumberFormat("en", { style: "currency"
 const date = (x, o = { weekday: "short", day: "numeric", month: "short" }) => new Date(x).toLocaleDateString("en", o);
 
 // ---- Small parts
-const PATHS = { home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z", workout: "M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12", food: "M7 3v7a2 2 0 004 0V3M9 12v9M17 21v-7h-2V6c0-2 1-3 2-3z", money: "M12 3v18M16.5 7.5C16 6 14 5.5 12 5.5c-5 0-5.500 6 0 6.500 5.500.500 5.500 6.500 0 6.500-2 0-4-.500-4.500-2",
+const PATHS = { home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z", food: "M7 3v7a2 2 0 004 0V3M9 12v9M17 21v-7h-2V6c0-2 1-3 2-3z", money: "M12 3v18M16.5 7.5C16 6 14 5.5 12 5.5c-5 0-5.500 6 0 6.500 5.500.500 5.500 6.500 0 6.500-2 0-4-.500-4.500-2",
   gear: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4M4 12h16", x: "M6 6l12 12M18 6L6 18", check: "M5 12.500l4.500 4.500L19 7.500", left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", trash: "M5 7h14M10 4h4M7 7l1 13h8l1-13" };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
 const bar = (p, c) => `<div class="bar"${c ? ` style="--c:${c}"` : ""}><i style="width:${Math.max(0, Math.min(p || 0, 1)) * 100}%"></i></div>`;
@@ -50,29 +50,19 @@ const mover = (a, label, atEnd) => `<div class="row"><button class="icon" data-a
 // ---- Screens
 const pages = {
   home() {
-    const r = s.overall, mr = picked && s.muscles[picked] !== undefined ? rank(s.muscles[picked]) : null, k = month(calMonth), days = L.gymDays(d, k), n = Object.keys(days).length, now = k === month(new Date());
-    const bests = Object.values(s.bests).sort((a, b) => b.score - a.score), blank = (new Date(calMonth.getFullYear(), calMonth.getMonth(), 1).getDay() + 6) % 7, len = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate();
+    const r = s.overall, mr = picked && s.muscles[picked] !== undefined ? rank(s.muscles[picked]) : null, bests = Object.values(s.bests).sort((a, b) => b.score - a.score);
     return head(d.profile.name ? `Hey, ${d.profile.name}` : "Home", `<button class="icon" data-a="settings" aria-label="Settings">${icon("gear")}</button>`) +
-      `<section class="hero"><div class="row">${emblem(r, 104)}<div><p>Your rank</p><div class="big">${r.name}</div><b style="color:${r.color}">${r.lp} LP${r.next ? `, ${100 - r.lp} to ${r.next.name}` : ""}</b></div></div>${bar(r.lp / 100)}<div class="body">${body(D.front, "Front")}${body(D.back, "Back")}</div><b style="text-align:center;color:${mr?.color ?? "#fff"}">${picked ? `${L.muscleName(picked)}: ${mr ? `${mr.name}, ${mr.lp} LP` : "not trained yet"}` : "Tap a muscle to see its rank"}</b></section>` +
-      card("", mover("calmonth", date(calMonth, { month: "long", year: "numeric" }), now) + `<p class="center" style="text-align:center"><span class="big">${n}</span> ${n === 1 ? "day" : "days"} at the gym</p><div class="cal">${["M", "T", "W", "T", "F", "S", "S"].map(x => `<span class="dim small" aria-hidden="true">${x}</span>`).join("")}${"<span></span>".repeat(blank)}${Array.from({ length: len }, (_, x) => { const key = `${k}-${String(x + 1).padStart(2, "0")}`, today = key === day() ? " now" : ""; return days[key] ? `<button class="hit${today}" data-a="past" data-v="${esc(days[key])}" aria-label="${x + 1}, went to the gym">${x + 1}</button>` : `<span class="${today}">${x + 1}</span>`; }).join("")}</div>`) +
+      `<section class="hero"><div class="row">${emblem(r, 104)}<div><p>Your rank</p><div class="big">${r.name}</div><b style="color:${r.color}">${r.lp} LP${r.next ? `, ${100 - r.lp} to ${r.next.name}` : ""}</b></div></div>${bar(r.lp / 100)}<div class="body">${body(D.front, "Front")}${body(D.back, "Back")}</div><b style="text-align:center;color:${mr?.color ?? "#fff"}">${picked ? `${L.muscleName(picked)}: ${mr ? `${mr.name}, ${mr.lp} LP` : "no lift yet"}` : "Tap a muscle to see its rank"}</b></section>` +
+      btn("lifts", bests.length ? "Update my lifts" : "Put in my lifts", "main") +
       card("My rankings", Object.entries(s.groups).map(([g, v]) => { const x = rank(v); return `<div class="row"><span style="opacity:${v ? 1 : .35}">${emblem(x, 46)}</span><div class="grow"><div class="row"><span class="grow">${g}</span><span class="small" style="color:${v ? x.color : "var(--dim)"}">${v ? `${x.name}, ${x.lp} LP` : "No lift yet"}</span></div>${bar(v ? x.lp / 100 : 0, x.color)}</div></div>`; }).join("") + btn("ladder", "How ranks work", "link")) +
-      card("My PRs", bests.slice(0, 6).map(lift).join("") + (bests.length > 6 ? btn("records", `See all ${bests.length}`, "link") : "") || `<p class="dim">Log a workout and your best lifts show up here.</p>`);
-  },
-  workout() {
-    const h = [...d.workouts].sort((a, b) => Date.parse(b.start) - Date.parse(a.start)), st = d.steps[day()] ?? 0, goal = d.profile.stepGoal, u = d.profile.unit;
-    const mine = d.routines.map(r => `<div class="row"><button class="item grow" data-a="startmine" data-v="${esc(r.id)}" ${d.active ? "disabled" : ""}><span class="grow"><b>${esc(r.name || "My workout")}</b><br><span class="dim small">${r.exercises.length} exercises</span></span><span style="color:var(--tier);font-weight:600">Start</span></button>${btn("editplan", "Edit", "link", r.id)}</div>`).join("");
-    return head("Workout") + (d.active ? btn("workout", `Continue ${esc(d.active.name)}`, "main") : btn("start", "Start a workout", "main")) +
-      card("My workouts", (mine || `<p class="dim">Put in your own plan: the exercises, sets, reps and weight for each workout.</p>`) + btn("newplan", "Make a workout") + btn("pasteplans", "Paste workouts", "link") + (d.active ? "" : btn("ready", "Use a ready-made one", "link"))) +
-      card("Steps today", `<div class="row"><p class="grow"><span class="big">${fmt(st)}</span> <span class="dim">of ${fmt(goal)}</span></p>${btn("steps", "Enter", "link")}</div>${bar(st / Math.max(goal, 1), "var(--steps)")}`) +
-      card("Bodyweight", `<div class="row"><div class="unit grow"><input id="kg" ${DEC} placeholder="${fmt(L.fromKg(d.profile.bodyweightKg, u), 1)}" aria-label="Bodyweight"><span>${u}</span></div>${btn("weigh", "Log", "link")}</div>`) +
-      card("Past workouts", (h.slice(0, 40).map(w => `<button class="item" data-a="past" data-v="${esc(w.id)}"><span class="grow"><b>${esc(w.name)}</b><br><span class="dim small">${date(w.start)}, ${mins(w)} min</span></span><span class="end">${sets(w)} sets<br><span class="dim small">${L.weight(volume(w), u)}</span></span></button>`).join("") || `<p class="dim">Your finished workouts go here.</p>`) + btn("hevy", "Import from Hevy"));
+      card("My PRs", bests.slice(0, 7).map(lift).join("") + (bests.length > 7 ? btn("records", `See all ${bests.length}`, "link") : "") || `<p class="dim">Your best lifts show up here.</p>`);
   },
   food() {
     const k = day(foodDay), f = L.foodOn(d, k), p = d.profile, left = p.calorieGoal - f.kcal, rows = d.foods.filter(x => day(x.date) === k);
     const m = (n, v, of, c, g) => `<div><b class="small" style="color:${c}">${n}</b><br><b>${fmt(v)}</b> <span class="dim small">${of}</span>${g ? bar(v / g, c) : ""}</div>`;
     return head("Food") + mover("foodday", k === day() ? "Today" : date(foodDay, { weekday: "long", day: "numeric", month: "short" }), k === day()) +
       card("", `<div class="row" style="gap:20px"><div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#FF8A4C30" stroke-width="10"/><circle cx="50" cy="50" r="44" fill="none" stroke="#FF8A4C" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.min(f.kcal / Math.max(p.calorieGoal, 1), 1) * 100} 200" ${f.kcal ? "" : 'visibility="hidden"'}/></svg><div><span class="big" style="font-size:26px">${fmt(Math.abs(left))}</span><span class="dim small">kcal ${left >= 0 ? "left" : "over"}</span></div></div><div class="grow" style="display:grid;gap:10px">${m("Protein", f.protein, `of ${p.proteinGoal} g`, "var(--protein)", p.proteinGoal)}${m("Carbs", f.carbs, "g", "var(--money)")}${m("Fat", f.fat, "g", "var(--bad)")}</div></div>`) +
-      btn("addfood", "Add food", "main", "", 'style="--c:var(--kcal)"') + (rows.length ? "" : `<p class="dim" style="text-align:center">Nothing logged on this day.</p>`) +
+      btn("addfood", "Add food", "main", "", 'style="--c:var(--kcal)"') + btn("calories", `My calorie goal: ${fmt(p.calorieGoal)}`) + (rows.length ? "" : `<p class="dim" style="text-align:center">Nothing logged on this day.</p>`) +
       MEALS.map(meal => { const l = rows.filter(x => x.meal === meal); return l.length ? card(`${cap(meal)}, ${fmt(l.reduce((t, x) => t + x.kcal, 0))} kcal`, l.map(x => `<button class="item" data-a="editfood" data-v="${esc(x.id)}">${foodLine(x)}<b>${fmt(x.kcal)}</b></button>`).join("")) : ""; }).join("");
   },
   money() {
@@ -92,44 +82,33 @@ const MEALS = ["breakfast", "lunch", "dinner", "snack"], cap = x => x[0].toUpper
 const mealNow = () => { const h = new Date().getHours(); return h >= 4 && h < 11 ? "breakfast" : h >= 11 && h < 16 ? "lunch" : h >= 16 && h < 22 ? "dinner" : "snack"; };
 const CATS = { income: ["Job", "Side hustle", "Business", "Sales", "Content", "Gift", "Other"], expense: ["Food", "Gym", "Rent", "Transport", "Subscriptions", "Fun", "Other"] };
 const foodLine = f => `<span class="grow">${esc(f.name)}<br><span class="dim small">${f.portion ? esc(f.portion) + ", " : ""}${fmt(f.protein)} g protein</span></span>`;
-const doneSets = w => w.exercises.flatMap(e => e.sets).filter(x => x.done), sets = w => doneSets(w).length, volume = w => Math.round(doneSets(w).reduce((t, x) => t + x.weightKg * x.reps, 0)), mins = w => Math.max(1, Math.trunc((Date.parse(w.end ?? w.start) - Date.parse(w.start)) / 6e4));
 const lift = b => { const ex = L.book(d)[b.id], r = rank(b.score); return `<button class="item" data-a="lift" data-v="${esc(b.id)}">${ex.male > 0 ? emblem(r, 46) : ""}<span class="grow">${esc(ex.name)}${ex.male > 0 ? `<br><span class="small" style="color:${r.color}">${r.name}, ${r.lp} LP</span>` : ""}</span><b>${L.bestText(b, ex, d.profile.unit)}</b></button>`; };
-const pr = p => { const ex = L.book(d)[p.id], up = p.e1rm - p.previous, u = d.profile.unit; return `<div class="item"><span class="grow">${esc(ex.name)}<br><span class="dim small">${date(p.date)}</span></span><span class="end"><b>${L.bestText(p, ex, u)}</b><br><span class="small" style="color:var(--steps)">+${ex.load === "reps" ? `${up} reps` : `${L.weight(up, u)} est. 1-rep max`}</span></span></div>`; };
 const body = (shapes, label) => `<svg viewBox="0 0 200 424" role="group" aria-label="${label}"><g fill="#262C38" style="cursor:default"><path d="${D.silhouette}"/><path d="${D.silhouette}" transform="matrix(-1 0 0 1 200 0)"/></g>${shapes.map(([m, p]) => `<g data-a="muscle" data-v="${m}" class="${picked && picked !== m ? "fade" : ""}" fill="${s.muscles[m] === undefined ? "#3A4252" : rank(s.muscles[m]).color}"><path d="${p}"/><path d="${p}" transform="matrix(-1 0 0 1 200 0)"/></g>`).join("")}</svg>`;
 
 // ---- Sheets
 const sheets = {
-  welcome: () => `<div class="center" style="display:grid;gap:8px;padding-top:12px"><div class="row" style="gap:0">${emblem(L.TIERS[3], 76)}${emblem(L.TIERS[8], 128)}${emblem(L.TIERS[7], 76)}</div><h1 style="font-size:38px">Ascend</h1><p class="dim">Rank up your lifts, food, steps and money.</p></div>` +
+  welcome: () => `<div class="center" style="display:grid;gap:8px;padding-top:12px"><div class="row" style="gap:0">${emblem(L.TIERS[3], 76)}${emblem(L.TIERS[8], 128)}${emblem(L.TIERS[7], 76)}</div><h1 style="font-size:38px">Ascend</h1><p class="dim">Your gym rank, calories and money.</p></div>` +
     (matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "" : card("Add it to your Home Screen first", `<ol><li>Tap Safari's <b>Share</b> button.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Ascend from its new icon and set it up there.</li></ol><p class="dim small">The Home Screen app keeps its own log, so anything you enter here in Safari does not move over.</p>`)) +
     card("About you", profileFields(d.profile)) + btn("begin", "Start", "main", "", 'style="--c:#7CE3F5"') + `<p class="dim small">Everything you enter stays on this device.</p>`,
   settings: () => { const p = d.profile; return sheetHead("Settings", "savesettings") + card("You", profileFields(p)) +
-    card("Goals", `<div class="two">${field("g-kcal", "Calories a day", p.calorieGoal, INT)}${field("g-protein", "Protein a day, g", p.proteinGoal, INT)}${field("g-steps", "Steps a day", p.stepGoal, INT)}${field("g-income", "Income a month", p.incomeGoal || "", DEC)}${pick("g-cur", "Currency", ["USD", "EUR", "GBP", "CAD", "AUD", "NZD", "INR", "ZAR", "BRL", "MXN", "PLN", "SEK", "NOK", "DKK", "CHF", "JPY"].map(x => [x, x]), p.currency)}</div>${btn("suggest", "Use suggested food goals", "link")}<p class="dim small">Suggestions come from your body details. Under 18, they never go below what your body needs. They are a starting point, not medical advice.</p>`) + btn("savesettings", "Save", "main") +
+    card("Goals", `<div class="two">${field("g-kcal", "Calories a day", p.calorieGoal, INT)}${field("g-protein", "Protein a day, g", p.proteinGoal, INT)}${field("g-income", "Income a month", p.incomeGoal || "", DEC)}${pick("g-cur", "Currency", ["USD", "EUR", "GBP", "CAD", "AUD", "NZD", "INR", "ZAR", "BRL", "MXN", "PLN", "SEK", "NOK", "DKK", "CHF", "JPY"].map(x => [x, x]), p.currency)}</div>${btn("suggest", "Use suggested food goals", "link")}<p class="dim small">Suggestions come from your body details. Under 18, they never go below what your body needs. They are a starting point, not medical advice.</p>`) + btn("savesettings", "Save", "main") +
     card("Food list", `<p class="dim small">Most foods come from USDA FoodData Central. Real portions and recipes differ, so treat the numbers as estimates.</p>`) +
     card("Backup", `<p class="dim">Your log is only on this device. Save a backup now and then. The iPhone app can open the same file.</p>${btn("backup", "Save a backup")}<label class="soft" style="color:#fff;font-size:16px;cursor:pointer">Restore a backup<input id="restore" type="file" accept=".json,application/json" hidden></label>`); },
-  workout: () => { const w = d.active, bk = L.book(d), u = d.profile.unit; return sheetHead(w.name) + `<p class="dim">Started ${new Date(w.start).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" })}. Closing this keeps your workout open.</p>` +
-    w.exercises.map((e, i) => { const ex = bk[e.exerciseID], b = s.bests[ex.id]; return card("", `<div class="row"><div class="grow"><h2>${esc(ex.name)}</h2><p class="dim small">${b ? `Best: ${L.bestText(b, ex, u)}` : { weight: "Total weight", perHand: "Weight of one dumbbell", bodyweight: "Added weight, 0 for none", reps: "Reps only" }[ex.load]}</p></div><button class="icon" data-a="delex" data-v="${i}" aria-label="Remove ${esc(ex.name)}">${icon("trash")}</button></div>` +
-      e.sets.map((x, j) => `<div class="set ${x.done ? "ok" : ""} ${ex.load === "reps" ? "reps" : ""}"><b class="dim">${j + 1}</b>${ex.load === "reps" ? "" : `<div class="unit"><input data-set="${i},${j},w" ${DEC} value="${x.weightKg ? fmt(L.fromKg(x.weightKg, u), 1).replace(/,/g, "") : ""}" placeholder="0" aria-label="Weight, set ${j + 1}"><span>${ex.load === "bodyweight" ? "+" : ""}${u}</span></div>`}<div class="unit"><input data-set="${i},${j},r" ${INT} value="${x.reps || ""}" placeholder="0" aria-label="Reps, set ${j + 1}"><span>reps</span></div><button data-a="tick" data-v="${i},${j}" aria-pressed="${x.done}" aria-label="Set ${j + 1} done">${icon("check")}</button></div>`).join("") +
-      `<div class="row">${btn("addset", "Add set", "link", i)}<span class="grow"></span>${e.sets.length > 1 ? btn("delset", "Remove last", "link", i) : ""}</div>`); }).join("") +
-    btn("pickex", "Add exercise") + btn("finish", "Finish workout", "main") + btn("discard", "Discard workout", "danger"); },
-  plan: () => { const r = d.routines.find(x => x.id === plan), bk = L.book(d), u = d.profile.unit, box = (i, k, v, label, unit, mode) => `<label>${label}<div class="unit"><input data-plan="${i},${k}" ${mode} value="${v || ""}" placeholder="0"><span>${unit}</span></div></label>`;
-    return sheetHead("My workout", "planback") + field("planname", "Name, such as Push day", r.name, 'maxlength="40"') + r.exercises.map((e, i) => { const ex = bk[e.exerciseID]; return card("", `<div class="row"><h2 class="grow">${esc(ex?.name ?? "Exercise")}</h2>${i ? `<button class="icon" data-a="planup" data-v="${i}" aria-label="Move ${esc(ex?.name)} up"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>` : ""}<button class="icon" data-a="plandel" data-v="${i}" aria-label="Remove ${esc(ex?.name)}">${icon("trash")}</button></div><div class="${ex?.load === "reps" ? "two" : "three"}" style="text-align:left">${box(i, "sets", e.sets, "Sets", "", INT)}${box(i, "reps", e.reps, "Reps", "", INT)}${ex?.load === "reps" ? "" : box(i, "weightKg", e.weightKg ? fmt(L.fromKg(e.weightKg, u), 1).replace(/,/g, "") : "", ex?.load === "bodyweight" ? "Added weight" : "Weight", u, DEC)}</div>`); }).join("") +
-    btn("pickex", "Add exercise") + btn("planback", "Save", "main") + btn("delplan", "Delete this workout", "danger") + `<p class="dim small">Leave the weight empty to use what you lifted last time.</p>`; },
-  picker: () => sheetHead("Add exercise", plan ? "planopen" : "workout") + `<input id="q" type="search" placeholder="Search exercises" aria-label="Search exercises"><div id="list" style="display:grid;gap:14px"></div>`,
+  lifts: () => sheetHead("My lifts") + `<p class="dim">Type in the best set you've done for each one. You can leave any out, and come back when you beat one.</p>` + BASICS.map(id => liftRow(L.book(d)[id])).join("") + btn("savelifts", "Save", "main") + btn("morelifts", "Add a different lift") + btn("hevy", "Or fill them in from Hevy", "link"),
+  onelift: ex => sheetHead(ex.name, "morelifts") + liftRow(ex) + btn("savelifts", "Save", "main"),
+  calories: () => { const p = d.profile; return sheetHead("My calorie goal") + card("", profileFields(p, true)) + `<section class="hero" style="--dark:#4A2A17" id="plan"></section>` + btn("savecalories", "Use this goal", "main", "", 'style="--c:var(--kcal)"') + `<p class="dim small">This is an estimate, not medical advice. Bodies differ, so check how you feel and adjust it in Settings.</p>`; },
+  picker: () => sheetHead("Pick a lift", "lifts") + `<input id="q" type="search" placeholder="Search exercises" aria-label="Search exercises"><div id="list" style="display:grid;gap:14px"></div>`,
   foods: () => sheetHead("Add food") + pick("meal", "Meal", MEALS.map(m => [m, cap(m)]), mealNow()) + `<input id="q" type="search" placeholder="Search food" aria-label="Search food">` + btn("newfood", "Type in a new food") + `<div id="list" style="display:grid;gap:14px"></div>`,
   portion: x => sheetHead("Add food", "addfood") + card("", `<h2>${esc(x.f[0])}</h2>` + pick("po", "Portion", L.portionsOf(x.f).map(([t, g], i) => [String(i), /^\d+ g$/.test(t) ? t : `${t} (${fmt(g)} g)`]), "0") + field("pn", "How many", 1, DEC) + pick("meal", "Meal", MEALS.map(m => [m, cap(m)]), x.meal) + `<div id="now"></div>`) + btn("addportion", "Add to my log", "main", "", 'style="--c:var(--kcal)"'),
   food: f => sheetHead(f.isNew ? "New food" : "Edit food", f.isNew ? "addfood" : "close") + card("", field("f-name", "Name", f.name, 'maxlength="80"') + field("f-portion", "Portion, such as 200 g", f.portion, 'maxlength="40"') + pick("f-meal", "Meal", MEALS.map(m => [m, cap(m)]), f.meal) + `<div class="two">${field("f-kcal", "Calories", f.kcal || "", DEC)}${field("f-protein", "Protein, g", f.protein || "", DEC)}${field("f-carbs", "Carbs, g", f.carbs || "", DEC)}${field("f-fat", "Fat, g", f.fat || "", DEC)}</div>`) + btn("savefood", "Save", "main", "", 'style="--c:var(--kcal)"') + (f.isNew ? "" : btn("delfood", "Delete", "danger")),
   cash: m => sheetHead(`${m.isNew ? "Add" : "Edit"} ${m.kind === "income" ? "income" : "spending"}`) + card("", field("m-amount", `Amount, ${d.profile.currency}`, m.amount || "", DEC) + pick("m-cat", "Category", CATS[m.kind].map(x => [x, x]), m.category) + field("m-note", "Note", m.note, 'maxlength="80"') + field("m-date", "Date", day(m.date), `type="date" max="${day()}"`) + (m.isNew ? pick("m-repeat", "Repeat", [["no", "Just once"], ["yes", "Every month"]], "no") : "")) + btn("savecash", "Save", "main", "", 'style="--c:var(--money)"') + (m.isNew ? "" : btn("delcash", "Delete", "danger")),
   repeats: () => sheetHead("Monthly items") + d.recurring.map(r => card("", `<div class="row"><div class="grow"><b>${esc(r.note || r.category)}, ${cash(r.amount)}</b><p class="dim small">${r.kind === "income" ? "Income" : "Spending"} on day ${r.day} of each month</p></div>${btn("delrepeat", "Stop", "link", r.id)}</div>`)).join("") + `<p class="dim">Entries that were already added stay.</p>`,
-  steps: () => sheetHead("Steps today") + card("", field("n-steps", "Steps", d.steps[day()] || "", INT) + `<p class="dim small">Find the number in the Health app, under Steps.</p>`) + btn("savesteps", "Save", "main", "", 'style="--c:var(--steps)"'),
   hevy: () => sheetHead("Import from Hevy") + card("In Hevy", `<ol><li>Open <b>Profile</b>, then <b>Settings</b>.</li><li>Tap <b>Export &amp; Import Data</b>, then <b>Export Data</b>.</li><li>Choose <b>Export Workouts</b> and save the file to <b>Files</b>.</li></ol>`) + `<label class="main" style="color:#0C0E13;font-size:16px;cursor:pointer">Choose the Hevy file<input id="hevyfile" type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" hidden></label><p class="dim small">You see what was found before anything is added. Importing the same file twice doesn't add workouts twice.</p>`,
   hevycheck: r => sheetHead(r.workouts.length ? "Ready to import" : "Nothing new to import") + (r.workouts.length ? card("", `<div class="three"><div><b class="big">${r.workouts.length}</b><br><span class="dim small">workouts</span></div><div><b class="big">${fmt(r.sets)}</b><br><span class="dim small">sets</span></div><div><b class="big">${new Set(r.workouts.flatMap(w => w.exercises.map(e => e.exerciseID))).size}</b><br><span class="dim small">exercises</span></div></div><p>From ${date(r.workouts[0].start, { day: "numeric", month: "short", year: "numeric" })} to ${date(r.workouts.at(-1).start, { day: "numeric", month: "short", year: "numeric" })}</p>`) : "") +
     card("", `${r.again ? `<p>${r.again} workouts are already in Ascend, so they are left out.</p>` : ""}${r.skipped ? `<p>${r.skipped} warm-up, timed or empty sets are left out.</p>` : ""}${r.badDates ? `<p style="color:var(--bad)">${r.badDates} rows have a date that could not be read.</p>` : ""}<p class="dim small">Ranks for old workouts use the bodyweight you have now, ${L.weight(d.profile.bodyweightKg, d.profile.unit)}. Dumbbell weights count as one dumbbell.</p>`) +
     (r.custom.length ? card("Tracked without a rank", `<p class="dim">These still count for history and PRs: ${r.custom.map(e => esc(e.name)).join(", ")}.</p>`) : "") + (r.workouts.length ? btn("importhevy", `Add ${r.workouts.length} workouts`, "main") : btn("close", "Done", "main")),
-  pasteplans: () => sheetHead("Paste workouts") + `<p class="dim">Put the workout's name on its own line, then one line for each exercise: name | sets | reps | weight. You can paste several workouts at once.</p><textarea id="plans" rows="12" aria-label="Your workouts" placeholder="Push day&#10;Bench Press | 4 | 8 | 60 kg&#10;Push Up | 3 | 12"></textarea>` + btn("addplans", "Add them", "main"),
-  ready: () => sheetHead("Ready-made workouts") + `<div class="two">${D.templates.map(t => `<button class="tile" data-a="start" data-v="${t.name}"><b>${t.name}</b><span class="dim small">${t.ids.length} exercises</span></button>`).join("")}</div>`,
   ladder: () => sheetHead("How ranks work") + `<p class="dim">Each lift is compared with your bodyweight and sex. Your best lift for a muscle sets its rank. Your overall rank is the average of the 6 muscle groups, so a group you skip pulls it down. The scale is this app's own, not an official standard.</p>` + card("", `<div class="three">${L.TIERS.map(t => `<div style="opacity:${t.i <= s.overall.i ? 1 : .55}">${emblem(t, 76)}<div class="small" style="color:${t.color};font-weight:700">${t.name}</div></div>`).join("")}</div>`),
   records: () => sheetHead("Personal records") + card("", Object.values(s.bests).sort((a, b) => b.score - a.score).map(lift).join("")),
-  past: w => { const bk = L.book(d), u = d.profile.unit; return sheetHead(w.name) + `<p class="dim">${date(w.start)}, ${mins(w)} min, ${sets(w)} sets, ${L.weight(volume(w), u)} lifted</p>` + w.exercises.map(e => card(esc(bk[e.exerciseID]?.name ?? "Exercise"), e.sets.map((x, i) => `<div class="row"><span class="grow dim">Set ${i + 1}</span>${bk[e.exerciseID]?.load === "reps" ? `${x.reps} reps` : `${L.weight(x.weightKg, u)} x ${x.reps}`}</div>`).join(""))).join("") + (d.active ? "" : btn("again", "Do this workout again", "main", w.id)) + btn("keepplan", "Save to My workouts", "soft", w.id) + btn("delpast", "Delete workout", "danger", w.id); },
   lift: ex => {
     const b = s.bests[ex.id], r = rank(b.score), u = d.profile.unit, p = d.profile;
     const pts = [...d.workouts].sort((a, c) => Date.parse(a.start) - Date.parse(c.start)).map(w => [w.start, Math.max(0, ...w.exercises.filter(e => e.exerciseID === ex.id).flatMap(e => e.sets).filter(x => x.done).map(x => L.measure(ex, x, w.bodyweightKg)))]).filter(x => x[1] > 0);
@@ -137,27 +116,37 @@ const sheets = {
     return sheetHead(ex.name) + (ex.male > 0 ? `<section class="hero center" style="--dark:${r.dark}">${emblem(r, 130)}<div class="big" style="color:${r.color}">${r.name}, ${r.lp} LP</div><p>Best set: ${L.bestText(b, ex, u)}</p>${r.next ? `<b>${ex.load === "reps" ? `${Math.ceil(r.next.floor * ex[p.sex])} reps` : `${ex.load === "bodyweight" ? "+" : ""}${L.weight(L.target(r.next, ex, 5, p.bodyweightKg, p.sex), u)} x 5`} for ${r.next.name}</b>` : ""}</section>` : card("Best set", L.bestText(b, ex, u))) +
       card(ex.load === "reps" ? "Best reps" : "Estimated 1-rep max", pts.length < 2 ? `<p class="dim">Log this lift twice to see your progress.</p>` : `<svg viewBox="0 0 320 135" role="img" aria-label="From ${show(pts[0][1])} to ${show(pts.at(-1)[1])}"><polyline points="${xy.join(" ")}" fill="none" stroke="${r.color}" stroke-width="3" stroke-linejoin="round"/>${xy.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="${r.color}"/>`).join("")}</svg><div class="row small dim"><span class="grow">${date(pts[0][0], { day: "numeric", month: "short" })}: ${show(pts[0][1])}</span><span>${date(pts.at(-1)[0], { day: "numeric", month: "short" })}: ${show(pts.at(-1)[1])}</span></div>`);
   },
-  result: r => `<div class="center" style="display:grid;gap:8px;padding-top:30px">${emblem(r.after, 190)}<h1>${r.after.i > r.before.i ? `Ranked up to ${r.after.name}` : `${r.after.name}, ${r.after.lp} LP`}</h1><p class="dim">${r.after.score > r.before.score + .0005 ? "This workout raised your rank." : "Workout saved. Beat a best lift to raise your rank."}</p></div>` + card("", `<div class="three"><div><b>${mins(r.w)}</b><br><span class="dim small">minutes</span></div><div><b>${sets(r.w)}</b><br><span class="dim small">sets</span></div><div><b>${L.weight(volume(r.w), d.profile.unit)}</b><br><span class="dim small">lifted</span></div></div>`) + (r.prs.length ? card("New PRs", r.prs.map(pr).join("")) : "") + btn("close", "Done", "main", "", `style="--c:${r.after.color}"`),
   ask: a => `<div style="height:20vh"></div><h1 class="center">${a.text}</h1>${btn("yes", a.yes, "main", "", 'style="--c:var(--bad)"')}${btn("no", "Cancel")}`,
 };
-function profileFields(p) {
+/** One basic lift for each muscle group, and the deadlift. */
+const BASICS = ["bench", "barbell-curl", "squat", "deadlift", "ohp", "row", "sit-up"];
+const liftRow = ex => { const b = s.bests[ex.id], u = d.profile.unit, r = b && rank(b.score), w = b?.weightKg ? fmt(L.fromKg(b.weightKg, u), 1).replace(/,/g, "") : "", note = { weight: "Total weight, bar included", perHand: "Weight of one dumbbell", bodyweight: "Added weight, empty for none", reps: "Most reps in one go" }[ex.load];
+  return card("", `<div class="row"><div class="grow"><h2>${esc(ex.name)}</h2><p class="dim small">${note}</p></div>${r ? `<b class="small" style="color:${r.color}">${r.name}</b>` : ""}</div><div class="${ex.load === "reps" ? "" : "two"}">${ex.load === "reps" ? "" : `<div class="unit"><input data-lift="${ex.id}" data-k="w" data-old="${w}" ${DEC} value="${w}" placeholder="0" aria-label="${esc(ex.name)} weight"><span>${ex.load === "bodyweight" ? "+" : ""}${u}</span></div>`}<div class="unit"><input data-lift="${ex.id}" data-k="r" data-old="${b?.reps ?? ""}" ${INT} value="${b?.reps ?? ""}" placeholder="0" aria-label="${esc(ex.name)} reps"><span>reps</span></div></div>`); };
+/** The profile as the open form has it. Empty text means that something is missing. */
+const planText = () => {
+  const p = formProfile(), young = p.age < 18;
+  if (problem(p)) return `<b>${problem(p)}</b>`;
+  const g = L.suggest(p), keep = L.suggest({ ...p, goal: "maintain", recomp: false }).calorieGoal;
+  return `<p>Your goal for every day</p><div class="big" style="font-size:42px;color:var(--kcal)">${fmt(g.calorieGoal)} kcal</div><p>and about ${g.proteinGoal} g of protein</p><p class="dim small">${p.recomp ? (young ? "About what your body uses in a day. You're still growing, so eat this much, lift, and get your protein. That builds muscle, and fat can come down over time without eating less." : `About ${fmt(keep - g.calorieGoal)} less than you use in a day, with plenty of protein to build muscle.`) : p.goal === "cut" ? (young ? "You're still growing, so this doesn't cut calories. Training, protein and sleep do the work. For losing weight, talk to a parent and a doctor first." : `About ${fmt(keep - g.calorieGoal)} less than you use in a day.`) : p.goal === "bulk" ? `About ${fmt(g.calorieGoal - keep)} more than you use in a day.` : "About what you use in a day."}</p>`;
+};
+function profileFields(p, short) {
   const u = p.unit;
-  return field("p-name", "First name", p.name, 'maxlength="30"') + `<div class="two">${pick("p-unit", "Units", [["kg", "kg"], ["lb", "lb"]], u)}${pick("p-sex", "Sex, for strength ranks", [["male", "Male"], ["female", "Female"]], p.sex)}${field("p-age", "Age", p.age || "", INT)}${field("p-height", "Height, cm", p.heightCm ? fmt(p.heightCm, 1) : "", DEC)}${field("p-weight", `Bodyweight, <span id="p-u">${u}</span>`, p.bodyweightKg ? fmt(L.fromKg(p.bodyweightKg, u), 1) : "", DEC)}${pick("p-goal", "Goal", [["cut", "Lose fat"], ["maintain", "Maintain"], ["bulk", "Build muscle"]], p.goal)}</div>`;
+  return (short ? "" : field("p-name", "First name", p.name, 'maxlength="30"')) + `<div class="two">${pick("p-unit", "Units", [["kg", "kg"], ["lb", "lb"]], u)}${pick("p-sex", "Sex, for strength ranks", [["male", "Male"], ["female", "Female"]], p.sex)}${field("p-age", "Age", p.age || "", INT)}${field("p-height", "Height, cm", p.heightCm ? fmt(p.heightCm, 1) : "", DEC)}${field("p-weight", `Weight, <span id="p-u">${u}</span>`, p.bodyweightKg ? fmt(L.fromKg(p.bodyweightKg, u), 1) : "", DEC)}${pick("p-goal", "Goal", [["cut", "Lose fat"], ["maintain", "Maintain"], ["recomp", "Lose fat and build muscle"], ["bulk", "Build muscle"]], p.recomp ? "recomp" : p.goal)}</div>` + pick("p-active", "How active are you?", [["low", "Mostly sitting"], ["mid", "Exercise a few days a week"], ["high", "Train most days"]], p.activity ?? "mid");
 }
-function readProfile() {
-  const p = { ...d.profile, name: $("#p-name").value.trim(), unit: $("#p-unit").value, sex: $("#p-sex").value, age: Math.round(num($("#p-age").value)), heightCm: num($("#p-height").value), goal: $("#p-goal").value };
+function formProfile() {
+  const p = { ...d.profile, name: $("#p-name")?.value.trim() ?? d.profile.name, unit: $("#p-unit").value, sex: $("#p-sex").value, age: Math.round(num($("#p-age").value)), heightCm: num($("#p-height").value), goal: $("#p-goal").value === "recomp" ? "maintain" : $("#p-goal").value, recomp: $("#p-goal").value === "recomp", activity: $("#p-active").value };
   p.bodyweightKg = L.toKg(num($("#p-weight").value), p.unit);
-  const bad = p.age < 10 || p.age > 100 ? "Enter your age." : p.heightCm < 100 || p.heightCm > 230 ? "Enter your height in cm, such as 178." : p.bodyweightKg < 30 || p.bodyweightKg > 300 ? "Enter your bodyweight." : "";
-  if (bad) toast(bad);
-  return bad ? null : p;
+  return p;
 }
+const problem = p => p.age < 10 || p.age > 100 ? "Enter your age." : p.heightCm < 100 || p.heightCm > 230 ? "Enter your height in cm, such as 178." : p.bodyweightKg < 30 || p.bodyweightKg > 300 ? "Enter your bodyweight." : "";
+function readProfile() { const p = formProfile(), bad = problem(p); if (bad) toast(bad); return bad ? null : p; }
 function logWeight(kg) { const k = day(); d.weighIns = d.weighIns.filter(w => day(w.date) !== k).concat({ id: uid(), date: stamp(), kg }); d.profile.bodyweightKg = kg; }
 
 // ---- Drawing
 function draw() {
   const r = s.overall; document.documentElement.style.setProperty("--tier", r.color); document.documentElement.style.setProperty("--dark", r.dark);
   $("#page").innerHTML = (broken ? card("Your log could not be opened", `<p>Nothing was changed or deleted. Save a copy of it, then restore a backup.</p>${btn("rescue", "Save a copy")}`) : "") + pages[tab]();
-  $("#tabs").innerHTML = ["home", "workout", "food", "money"].map(t => `<button data-a="tab" data-v="${t}" ${t === tab ? 'aria-current="page"' : ""}>${icon(t)}${cap(t)}</button>`).join("");
+  $("#tabs").innerHTML = ["home", "food", "money"].map(t => `<button data-a="tab" data-v="${t}" ${t === tab ? 'aria-current="page"' : ""}>${icon(t)}${cap(t)}</button>`).join("");
 }
 function show(name, arg, keep) {
   const e = $("#sheet"), y = keep ? e.scrollTop : 0; view = name ? { name, arg } : null;
@@ -168,9 +157,7 @@ const ask = (text, yes, run) => { const back = view; show("ask", { text, yes, ru
 function list() {
   const q = $("#q").value.trim().toLowerCase(), hit = x => x.name.toLowerCase().includes(q);
   if (view.name === "picker") {
-    const all = [...D.lifts, ...d.customExercises].filter(hit), row = e => `<button class="item" data-a="addex" data-v="${esc(e.id)}"><span class="grow">${esc(e.name)}</span><span class="dim small">${s.bests[e.id] ? L.bestText(s.bests[e.id], e, d.profile.unit) : ""}</span></button>`;
-    const own = all.filter(e => !e.primary.length);
-    $("#list").innerHTML = Object.entries(L.GROUPS).map(([g, ms]) => { const l = all.filter(e => ms.includes(e.primary[0])); return l.length ? card(g, l.map(row).join("")) : ""; }).join("") + (own.length ? card("Your own", own.map(row).join("")) : "") + (q ? btn("newex", `Create "${esc($("#q").value.trim())}"`) : "");
+    $("#list").innerHTML = Object.entries(L.GROUPS).map(([g, ms]) => { const l = D.lifts.filter(e => ms.includes(e.primary[0]) && hit(e)); return l.length ? card(g, l.map(e => `<button class="item" data-a="picklift" data-v="${e.id}"><span class="grow">${esc(e.name)}</span><span class="dim small">${s.bests[e.id] ? L.bestText(s.bests[e.id], e, d.profile.unit) : ""}</span></button>`).join("")) : ""; }).join("") || `<p class="dim">No lift with that name.</p>`;
   } else {
     const seen = new Set(), old = [...d.foods].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).filter(f => !seen.has(f.name.toLowerCase()) && seen.add(f.name.toLowerCase())).slice(0, 25).filter(hit);
     const row = (f, from, i) => `<button class="item" data-a="quick" data-v="${from},${esc(i)}">${foodLine(f)}<b>${fmt(f.kcal)}</b><span class="link" aria-hidden="true">Add</span></button>`;
@@ -188,8 +175,6 @@ function amount() {
   const m = t.match(/^(\d+) g$/); return { grams, text: (m ? `${fmt(n * m[1], 1)} g` : `${n === 1 ? "" : `${fmt(n, 2)} x `}${t}`).slice(0, 60) };
 }
 const when = x => { const t = new Date(x); if (day(t) === day()) return stamp(); t.setHours(12, 0, 0, 0); return stamp(t); };
-const newSets = id => { const last = [...d.workouts].sort((a, b) => Date.parse(b.start) - Date.parse(a.start)).flatMap(w => w.exercises).find(e => e.exerciseID === id)?.sets; return { id: uid(), exerciseID: id, sets: (last?.length ? last : [{}, {}, {}]).map(x => ({ id: uid(), weightKg: x.weightKg ?? 0, reps: x.reps ?? 0, done: false })) }; };
-function begin(name, ids) { d.active = { id: uid(), name, start: stamp(), bodyweightKg: d.profile.bodyweightKg, exercises: ids.map(newSets) }; save(); draw(); show("workout"); }
 function file(name, text) {
   const f = new File([text], name, { type: "application/json" });
   if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(e => { if (e.name !== "AbortError") toast("The backup could not be saved. Try again."); });
@@ -198,42 +183,32 @@ function file(name, text) {
 
 // ---- Taps
 const act = {
-  tab(v) { tab = v; picked = null; draw(); scrollTo(0, 0); }, close() { show(); }, settings() { show("settings"); }, records() { show("records"); }, ready() { show("ready"); }, pasteplans() { show("pasteplans"); },
-  addplans() { const r = Hevy.routines($("#plans").value, d); if (!r.routines.length) return toast("No workouts found. Check that each exercise has sets and reps."); d.routines.push(...r.routines); d.customExercises.push(...r.custom); save(); show(); toast(`${r.routines.length} ${r.routines.length === 1 ? "workout" : "workouts"} added${r.bad ? `, ${r.bad} lines skipped` : ""}`); }, ladder() { show("ladder"); }, calmonth(v) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + +v, 1); draw(); }, hevy() { show("hevy"); },
-  importhevy() { const r = view.arg; d.workouts.push(...r.workouts); d.customExercises.push(...r.custom); save(); show(); toast(`${r.workouts.length} workouts added. You are ${s.overall.name}.`); }, repeats() { show("repeats"); }, steps() { show("steps"); }, workout() { show("workout"); }, addfood() { show("foods"); getFoods(); }, pickex() { show("picker"); },
+  tab(v) { tab = v; picked = null; draw(); scrollTo(0, 0); }, close() { show(); }, settings() { show("settings"); }, records() { show("records"); }, ladder() { show("ladder"); }, hevy() { show("hevy"); }, repeats() { show("repeats"); }, addfood() { show("foods"); getFoods(); },
+  lifts() { show("lifts"); }, morelifts() { show("picker"); }, picklift(v) { show("onelift", L.book(d)[v]); },
+  savelifts() {
+    const by = {}, before = s.overall, bk = L.book(d); let n = 0;
+    for (const e of document.querySelectorAll("[data-lift]")) { const x = by[e.dataset.lift] ??= { w: 0, r: 0 }; x[e.dataset.k] = num(e.value); x.new ||= e.value.trim() !== e.dataset.old; }
+    for (const id in by) {
+      const { w, r } = by[id], ex = bk[id]; if (!by[id].new) continue;
+      if (!w && !r) { d.workouts = L.dropLift(d, id); n++; continue; }
+      if (!r || (!w && (ex.load === "weight" || ex.load === "perHand"))) return toast(`${ex.name}: enter ${r ? "the weight" : "the reps"} too.`);
+      L.setLift(d, id, Math.min(L.toKg(w, d.profile.unit), 1500), Math.min(Math.round(r), 999)); n++;
+    }
+    save(); show(); scrollTo(0, 0); if (n) toast(s.overall.i > before.i ? `Ranked up to ${s.overall.name}!` : `Saved. You are ${s.overall.name}, ${s.overall.lp} LP.`);
+  },
+  calories() { show("calories"); $("#plan").innerHTML = planText(); },
+  savecalories() { const p = readProfile(); if (!p) return; const kg = d.profile.bodyweightKg; d.profile = { ...p, ...L.suggest(p) }; if (Math.abs(p.bodyweightKg - kg) > .06) logWeight(p.bodyweightKg); save(); show(); toast(`Your goal is ${fmt(d.profile.calorieGoal)} kcal a day`); },
+  importhevy() { const r = view.arg; d.workouts.push(...r.workouts); d.customExercises.push(...r.custom); save(); show(); toast(`${r.workouts.length} workouts added. You are ${s.overall.name}.`); }, repeats() { show("repeats"); }, addfood() { show("foods"); getFoods(); },
   no() { const b = view.arg.back; b ? show(b.name, b.arg) : show(); }, yes() { const a = view.arg; show(); a.run(); },
-  savesteps() { d.steps[day()] = Math.min(Math.round(num($("#n-steps").value.replace(/,/g, ""))), 200000); save(); show(); },
-  weigh() { const kg = L.toKg(num($("#kg").value), d.profile.unit); if (kg < 30 || kg > 300) return toast("Enter your bodyweight."); logWeight(kg); save(); draw(); toast("Bodyweight logged"); },
   begin() { const p = readProfile(); if (!p) return; d.profile = { ...p, ...L.suggest(p), onboarded: true }; logWeight(p.bodyweightKg); save(); navigator.storage?.persist?.().catch(() => {}); show(); scrollTo(0, 0); },
   savesettings() {
     const p = readProfile(); if (!p) return; const kg = d.profile.bodyweightKg, g = i => num($(i).value.replace(/,(?=\d{3})/g, ""));
-    d.profile = { ...p, calorieGoal: Math.round(g("#g-kcal")) || d.profile.calorieGoal, proteinGoal: Math.round(g("#g-protein")) || d.profile.proteinGoal, stepGoal: Math.round(g("#g-steps")) || d.profile.stepGoal, incomeGoal: g("#g-income"), currency: $("#g-cur").value };
+    d.profile = { ...p, calorieGoal: Math.round(g("#g-kcal")) || d.profile.calorieGoal, proteinGoal: Math.round(g("#g-protein")) || d.profile.proteinGoal, incomeGoal: g("#g-income"), currency: $("#g-cur").value };
     if (Math.abs(p.bodyweightKg - kg) > .06) logWeight(p.bodyweightKg); else d.profile.bodyweightKg = kg;
     save(); show(); toast("Saved");
   },
   suggest() { const p = readProfile(); if (!p) return; const g = L.suggest(p); $("#g-kcal").value = g.calorieGoal; $("#g-protein").value = g.proteinGoal; },
-  start(v) { const t = D.templates.find(x => x.name === v); begin(t?.name ?? "Workout", t?.ids ?? []); if (!t) show("picker"); },
-  addset(v) { const e = d.active.exercises[v], l = e.sets.at(-1); e.sets.push({ id: uid(), weightKg: l?.weightKg ?? 0, reps: l?.reps ?? 0, done: false }); save(); show("workout", null, true); },
-  delset(v) { d.active.exercises[v].sets.pop(); save(); show("workout", null, true); },
-  delex(v) { d.active.exercises.splice(v, 1); save(); show("workout", null, true); },
-  tick(v) { const [i, j] = v.split(","), e = d.active.exercises[i], x = e.sets[j], load = L.book(d)[e.exerciseID].load; if (!x.done && (!x.reps || (!x.weightKg && (load === "weight" || load === "perHand")))) return toast(x.reps ? "Enter the weight first." : "Enter your reps first."); x.done = !x.done; if (x.done) restEnd = Date.now() + 12e4; save(); show("workout", null, true); rest(); },
-  newplan() { const r = { id: uid(), name: "", exercises: [] }; d.routines.push(r); plan = r.id; show("plan"); }, editplan(v) { plan = v; show("plan"); }, planopen() { show("plan"); },
-  planback() { const r = d.routines.find(x => x.id === plan); if (!r.exercises.length) { d.routines = d.routines.filter(x => x !== r); if (r.name) toast("Add an exercise to save a workout."); } else if (!r.name.trim()) r.name = "My workout"; plan = null; save(); show(); },
-  delplan() { const id = plan; ask("Delete this workout plan? Workouts you already did stay.", "Delete", () => { plan = null; d.routines = d.routines.filter(x => x.id !== id); save(); draw(); }); },
-  plandel(v) { d.routines.find(x => x.id === plan).exercises.splice(v, 1); save(); show("plan", null, true); }, planup(v) { const l = d.routines.find(x => x.id === plan).exercises; [l[v - 1], l[v]] = [l[v], l[v - 1]]; save(); show("plan", null, true); },
-  startmine(v) { const r = d.routines.find(x => x.id === v); begin(r.name, r.exercises.map(e => e.exerciseID)); d.active.exercises = r.exercises.map(L.planned(d)); save(); show("workout"); },
-  keepplan(v) { const w = d.workouts.find(x => x.id === v), r = L.routineFrom(w); d.routines.push(r); save(); plan = r.id; show("plan"); toast("Saved to My workouts"); },
-  addex(v) { if (plan) { d.routines.find(x => x.id === plan).exercises.push({ exerciseID: v, sets: 3, reps: 10, weightKg: 0 }); save(); show("plan"); $("#sheet").scrollTop = 1e6; return; } d.active.exercises.push(newSets(v)); save(); show("workout"); $("#sheet").scrollTop = 1e6; },
-  newex() { const e = { id: "own-" + uid(), name: $("#q").value.trim().slice(0, 60), load: "weight", primary: [], secondary: [], male: 0, female: 0 }; d.customExercises.push(e); act.addex(e.id); },
-  discard() { ask("Discard this workout? Its sets are not saved.", "Discard", () => { delete d.active; restEnd = 0; rest(); save(); draw(); }); },
-  finish() {
-    const w = d.active, before = s.overall; if (!sets(w)) return toast("Tick a set to finish the workout.");
-    w.end = stamp(); w.exercises = w.exercises.map(e => ({ ...e, sets: e.sets.filter(x => x.done && x.reps > 0) })).filter(e => e.sets.length);
-    delete d.active; d.workouts.push(w); restEnd = 0; rest(); save(); show("result", { w, before, after: s.overall, prs: s.prs.filter(p => p.date === w.start) });
-  },
-  past(v) { show("past", d.workouts.find(w => w.id === v)); }, again(v) { const w = d.workouts.find(x => x.id === v); begin(w.name, w.exercises.map(e => e.exerciseID)); },
-  delpast(v) { ask("Delete this workout? Your ranks and PRs are worked out again without it.", "Delete", () => { d.workouts = d.workouts.filter(w => w.id !== v); save(); draw(); }); },
-  lift(v) { show("lift", L.book(d)[v]); }, muscle(v) { picked = picked === v ? null : v; draw(); }, stoprest() { restEnd = 0; rest(); },
+  lift(v) { show("lift", L.book(d)[v]); }, muscle(v) { picked = picked === v ? null : v; draw(); },
   foodday(v) { foodDay = L.addDays(foodDay, +v); if (foodDay > new Date()) foodDay = new Date(); draw(); },
   quick(v) { const i = v.indexOf(","), key = v.slice(i + 1), f = v.startsWith("lib") ? D.foods[key] : d.foods.find(x => x.id === key); d.foods.push({ id: uid(), date: when(foodDay), meal: $("#meal").value, name: f.name, portion: f.portion, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat }); save(); toast(`${f.name} added`); },
   open(v) { show("portion", { f: base[v], meal: $("#meal").value }); amount(); },
@@ -256,14 +231,13 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-a]")
 document.addEventListener("input", e => {
   const t = e.target;
   if (t.id === "q") list();
+  if (view?.name === "calories") $("#plan").innerHTML = planText();
   if (t.id === "pn" || t.id === "po") amount();
-  if (t.id === "planname") { d.routines.find(x => x.id === plan).name = t.value; save(); }
-  if (t.dataset.plan) { const [i, k] = t.dataset.plan.split(","), e = d.routines.find(x => x.id === plan).exercises[i], v = num(t.value); e[k] = k === "weightKg" ? Math.min(L.toKg(v, d.profile.unit), 1500) : Math.min(Math.round(v), k === "sets" ? 20 : 999); save(); }
-  if (t.dataset.set) { const [i, j, f] = t.dataset.set.split(","), x = d.active.exercises[i].sets[j]; if (f === "w") x.weightKg = Math.min(L.toKg(num(t.value), d.profile.unit), 1500); else x.reps = Math.min(Math.round(num(t.value)), 999); save(); }
 });
 
 document.addEventListener("change", async e => {
   if (e.target.id === "p-unit") { const w = $("#p-weight"), to = e.target.value, from = $("#p-u").textContent, v = num(w.value); if (v && from !== to) w.value = fmt(L.fromKg(L.toKg(v, from), to), 1); $("#p-u").textContent = to; }
+  if (view?.name === "calories") $("#plan").innerHTML = planText();
   if (e.target.id === "hevyfile" && e.target.files[0]) {
     try { show("hevycheck", Hevy.read(await e.target.files[0].text(), d)); } catch (x) { toast(x.message); e.target.value = ""; }
   }
@@ -272,10 +246,8 @@ document.addEventListener("change", async e => {
     catch (x) { toast("That file is not an Ascend backup. Nothing was changed."); }
   }
 });
-function rest() { const e = $("#rest"), left = Math.ceil((restEnd - Date.now()) / 1000); e.hidden = !restEnd; if (restEnd) e.innerHTML = `${left > 0 ? `Rest ${Math.trunc(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Rest is over, next set"}${btn("stoprest", left > 0 ? "Skip" : "Close", "")}`; }
-setInterval(() => { if (restEnd) rest(); }, 500);
 let shown = day();
-document.addEventListener("visibilitychange", () => { if (!document.hidden && shown !== day()) { shown = day(); foodDay = new Date(); cashMonth = calMonth = new Date(); L.repeat(d); save(); if (!view) draw(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && shown !== day()) { shown = day(); foodDay = new Date(); cashMonth = new Date(); L.repeat(d); save(); if (!view) draw(); } });
 
 if (!d.profile.onboarded) d.profile.currency = { AU: "AUD", GB: "GBP", CA: "CAD", NZ: "NZD", IN: "INR", ZA: "ZAR", IE: "EUR", DE: "EUR", FR: "EUR", ES: "EUR", IT: "EUR", NL: "EUR" }[navigator.language.split("-").at(-1)] ?? "USD";
 L.repeat(d); save(); draw();

@@ -75,20 +75,3 @@ export function read(text, d) {
   }
   return { workouts, custom, again, skipped, badDates, sets: workouts.reduce((t, w) => t + w.exercises.reduce((a, e) => a + e.sets.length, 0), 0) };
 }
-
-/** Reads plans from text: a name on its own line, then "exercise | sets | reps | weight" lines. Changes nothing. */
-export function routines(text, d) {
-  const out = [], custom = [], own = new Map(d.customExercises.map(e => [key(e.name), e.id])); let bad = 0;
-  for (let line of text.split("\n")) {
-    line = line.replace(/[*#`]/g, "").trim(); if (!line) continue;
-    const c = line.split("|").map(x => x.trim());
-    if (c.length === 1) { out.push({ id: uid(), name: line.replace(/:$/, "").slice(0, 40), exercises: [] }); continue; }
-    const k = key(c[0]), sets = Math.round(n((c[1].match(/\d+/) ?? [])[0])), w = n((c[3]?.match(/\d+([.,]\d+)?/) ?? [])[0]);
-    if (!k || !sets) { bad++; continue; }
-    if (!out.length) out.push({ id: uid(), name: "My workout", exercises: [] });
-    let id = KNOWN.get(k) ?? own.get(k);
-    if (!id) { id = "own-" + uid(); own.set(k, id); custom.push({ id, name: c[0].slice(0, 60), load: "weight", primary: [], secondary: [], male: 0, female: 0 }); }
-    out.at(-1).exercises.push({ exerciseID: id, sets: Math.min(sets, 20), reps: Math.min(Math.round(n((c[2]?.match(/\d+/) ?? [])[0])), 999), weightKg: Math.min(toKg(w, /lb/i.test(c[3] ?? "") ? "lb" : /kg/i.test(c[3] ?? "") ? "kg" : d.profile.unit), 1500) });
-  }
-  return { routines: out.filter(r => r.exercises.length), custom, bad };
-}
