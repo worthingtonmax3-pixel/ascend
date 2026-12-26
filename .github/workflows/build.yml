@@ -38,7 +38,8 @@ jobs:
         if: always()
         with: { name: test, path: out }
   device:
-    runs-on: macos-26
+    # A different kind of Mac than the tests use, so that the two jobs do not wait in one queue.
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -77,5 +78,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           OK: ${{ needs.test.result == 'success' && needs.device.result == 'success' }}
         run: |
+          ls out/* >/dev/null 2>&1 || { echo "Nothing was built. GitHub had no free Mac, so start the build again."; exit 1; }
           if [ "$OK" = true ]; then TAG="v1.0.${{ github.run_number }}"; FLAG=--latest; else TAG="failed-${{ github.run_number }}"; FLAG=--prerelease; rm -f out/Ascend.ipa; fi
           gh release create "$TAG" out/* $FLAG -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes "Open Ascend.ipa with AltStore on the iPhone."
