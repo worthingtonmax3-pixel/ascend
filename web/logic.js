@@ -95,14 +95,23 @@ export function repeat(d, now = new Date()) {
     r.lastMonth = month(due);
   }
 }
-/** Calories used in a day: Mifflin-St Jeor for adults, and the US Institute of Medicine's equations for ages 10 to 18, who also grow.
-    Under 18 it never suggests eating less than that. */
+/** Calories used in a day, from people whose energy use was measured: the 2023 Dietary Reference Intakes for Energy, as Health Canada lists them.
+    [base, per year of age, per cm, per kg] for each activity level. Up to age 18 the body also needs a little to grow. */
+const ENERGY = {
+  young: { male: [[-447.51, 3.68, 13.01, 13.15], [19.12, 3.68, 8.62, 20.28], [-388.19, 3.68, 12.66, 20.46], [-671.75, 3.68, 15.38, 23.25]], female: [[55.59, -22.25, 8.43, 17.07], [-297.54, -22.25, 12.77, 14.73], [-189.55, -22.25, 11.74, 18.34], [-709.59, -22.25, 18.22, 14.25]] },
+  adult: { male: [[753.07, -10.83, 6.50, 14.10], [581.47, -10.83, 8.30, 14.94], [1004.82, -10.83, 6.52, 15.91], [-517.88, -10.83, 15.61, 19.11]], female: [[584.90, -7.01, 5.72, 11.71], [575.77, -7.01, 6.60, 12.14], [710.25, -7.01, 6.54, 12.34], [511.83, -7.01, 9.07, 12.56]] },
+};
+export const ACTIVITY = [["sitting", "Mostly sitting"], ["hour", "About 1 hour of walking or sport a day"], ["two", "About 2 hours of sport a day"], ["hard", "Over 2 hours of hard sport a day"]];
+/** Older choices called training on most days "high", which is the hour, not the two hours that the research means. */
+export const activity = p => ({ low: "sitting", mid: "hour", high: "hour" })[p.activity] ?? p.activity ?? "hour";
+export function energy(p) {
+  const [base, age, cm, kg] = ENERGY[p.age < 19 ? "young" : "adult"][p.sex][Math.max(0, ACTIVITY.findIndex(a => a[0] === activity(p)))];
+  return base + age * p.age + cm * p.heightCm + kg * p.bodyweightKg + (p.age >= 19 ? 0 : p.age >= 14 ? 20 : p.sex === "male" ? 25 : 30);
+}
+/** Under 18 it never suggests eating less than the body uses. */
 export function suggest(p) {
-  const male = p.sex === "male", m = p.heightCm / 100, kg = p.bodyweightKg, a = { low: 0, mid: 1, high: 2 }[p.activity] ?? 1;
-  const used = p.age < 19 ? (male ? 88.5 - 61.9 * p.age + [1, 1.13, 1.26][a] * (26.7 * kg + 903 * m) : 135.3 - 30.8 * p.age + [1, 1.16, 1.31][a] * (10 * kg + 934 * m)) + 25
-    : (10 * kg + 625 * m - 5 * p.age + (male ? 5 : -161)) * [1.4, 1.55, 1.725][a];
-  const kcal = used + (p.goal === "bulk" ? 300 : p.goal === "cut" && p.age >= 18 ? -350 : p.recomp && p.age >= 18 ? -200 : 0);
-  return { calorieGoal: Math.max(Math.round(kcal / 50) * 50, male ? 1700 : 1400), proteinGoal: Math.round(kg * 1.8 / 5) * 5 };
+  const kcal = energy(p) + (p.goal === "bulk" ? 300 : p.goal === "cut" && p.age >= 18 ? -350 : p.recomp && p.age >= 18 ? -200 : 0);
+  return { calorieGoal: Math.max(Math.round(kcal / 50) * 50, p.sex === "male" ? 1700 : 1400), proteinGoal: Math.round(p.bodyweightKg * 1.8 / 5) * 5 };
 }
 export const fresh = () => ({
   profile: { name: "", sex: "male", age: 0, heightCm: 0, bodyweightKg: 0, goal: "maintain", unit: "kg", currency: "USD", calorieGoal: 2500, proteinGoal: 140, stepGoal: 8000, weeklyWorkouts: 4, incomeGoal: 0, onboarded: false },

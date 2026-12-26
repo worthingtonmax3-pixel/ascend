@@ -51,12 +51,12 @@ t.online = () => {
   assert.deepEqual(o, [["Doritos (Frito Lay)", 480, 6, 60, 22, []], ["Doritos mild", 478, 0, 61, 25, []], ["Doritos (Pepsi)", 480, 6, 60, 22, []]]); assert.deepEqual(L.onlineFoods({}, "x"), []);
 };
 t.calories = () => {
-  const p = { ...L.fresh().profile, heightCm: 178, bodyweightKg: 75 }, g = x => L.suggest({ ...p, ...x }).calorieGoal;
-  // 88.5 - 61.9 * 17 + 1.13 * (26.7 * 75 + 903 * 1.78) + 25 = 3140.3
-  assert.equal(g({ age: 17 }), 3150);
-  assert.equal(g({ age: 30, activity: "mid" }), 2650); assert.equal(g({ age: 30, goal: "cut" }), 2300); assert.equal(g({ age: 30, goal: "bulk" }), 2950); assert.equal(g({ age: 30, recomp: true }), 2450); assert.equal(g({ age: 17, recomp: true }), 3150);
-  for (const sex of ["male", "female"]) for (const age of [12, 15, 17]) for (const activity of ["low", "mid", "high"]) { assert.equal(g({ sex, age, activity, goal: "cut" }), g({ sex, age, activity })); assert(g({ sex, age, activity, goal: "bulk" }) > g({ sex, age, activity })); }
-  assert(g({ age: 17, activity: "low" }) < g({ age: 17 }) && g({ age: 17 }) < g({ age: 17, activity: "high" }));
+  const p = { ...L.fresh().profile, heightCm: 178, bodyweightKg: 75 }, g = x => L.suggest({ ...p, ...x }).calorieGoal, near = (x, want) => assert(Math.abs(L.energy({ ...p, ...x }) - want) < .1, `${JSON.stringify(x)}: ${L.energy({ ...p, ...x })}, not ${want}`), all = L.ACTIVITY.map(a => a[0]);
+  // Worked out by hand from Health Canada's table.
+  [2937.08, 3157.04, 3482.35, 3892.20].forEach((want, i) => near({ age: 17, activity: all[i] }, want));
+  near({ age: 16, sex: "female", heightCm: 165, bodyweightKg: 60, activity: "hour" }, 2357.31); near({ age: 12, heightCm: 150, bodyweightKg: 42, activity: "sitting" }, 2125.45); near({ age: 30, activity: "hour" }, 2854.47); near({ age: 30, sex: "female", heightCm: 165, bodyweightKg: 60, activity: "sitting" }, 2021);
+  assert.equal(g({ age: 17, activity: "high" }), 3150); assert.equal(g({ age: 17 }), 3150); assert.equal(g({ age: 30, goal: "cut" }), 2500); assert.equal(g({ age: 30, recomp: true }), 2650);
+  for (const sex of ["male", "female"]) for (const age of [12, 15, 17]) for (const activity of all) { for (const x of [{ goal: "cut" }, { recomp: true }]) assert.equal(g({ sex, age, activity, ...x }), g({ sex, age, activity })); assert(g({ sex, age, activity, goal: "bulk" }) > g({ sex, age, activity })); }
 };
 t.lifts = () => {
   const d = L.fresh(), at = n => new Date(2026, 2, n, 12); d.profile.bodyweightKg = 75; d.workouts = [w("bench", 60, 5, "2025-01-01T12:00:00Z", true, 75)];
