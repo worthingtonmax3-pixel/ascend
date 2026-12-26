@@ -1,0 +1,7 @@
+Generated/
+build/
+out/
+Payload/
+*.xcodeproj
+sim.txt
+devices.txt

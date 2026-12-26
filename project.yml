@@ -1,0 +1,67 @@
+name: Ascend
+options:
+  deploymentTarget: { iOS: "17.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: "NO"
+targets:
+  Ascend:
+    type: application
+    platform: iOS
+    sources: [Core, SharedUI, App]
+    dependencies:
+      - target: AscendWidgets
+    settings:
+      base:
+        # Never change this id: the phone would see a new, empty app.
+        PRODUCT_BUNDLE_IDENTIFIER: app.ascendranked.ios
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Ascend
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSMotionUsageDescription: Ascend counts your steps for your daily goal and widgets.
+        NSCameraUsageDescription: Take a photo of your food to work out its calories.
+        CFBundleURLTypes:
+          - CFBundleURLName: app.ascendranked.ios
+            CFBundleURLSchemes: [ascend]
+  AscendWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Core, SharedUI, Widgets]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.ascendranked.ios.widgets
+    info:
+      path: Generated/Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: Ascend
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSMotionUsageDescription: Ascend counts your steps for your daily goal and widgets.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  AscendTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Core, SharedUI/BodyShapes.swift, Tests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.ascendranked.ios.tests
+        GENERATE_INFOPLIST_FILE: "YES"
+schemes:
+  Ascend:
+    build:
+      targets: { Ascend: all, AscendTests: [test] }
+    test:
+      targets: [AscendTests]

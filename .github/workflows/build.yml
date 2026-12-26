@@ -1,0 +1,58 @@
+name: Build the iPhone app
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: build, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults: { run: { shell: "bash -eo pipefail {0}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the Xcode project
+        run: |
+          mkdir -p out
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate 2>&1 | tee out/log.txt
+          xcrun simctl list devices available > devices.txt
+          grep -E "^ +iPhone 17 \(" devices.txt | grep -oE "[0-9A-F-]{36}" | sed -n 1p > sim.txt
+          cat sim.txt
+      - name: Run the tests
+        run: |
+          xcodebuild test -project Ascend.xcodeproj -scheme Ascend -destination "id=$(cat sim.txt)" -derivedDataPath build/sim 2>&1 \
+            | tee -a out/log.txt | grep -E "error:|Test Case.*failed|Executed|\*\*" || (tail -60 out/log.txt; exit 1)
+      - name: Build for the iPhone
+        run: |
+          xcodebuild build -project Ascend.xcodeproj -scheme Ascend -configuration Release -destination "generic/platform=iOS" \
+            -derivedDataPath build/device CURRENT_PROJECT_VERSION=${{ github.run_number }} 2>&1 | tee -a out/log.txt | grep -E "error:|\*\*" || (tail -60 out/log.txt; exit 1)
+      - name: Sign and pack
+        run: |
+          mkdir -p Payload
+          cp -R build/device/Build/Products/Release-iphoneos/Ascend.app Payload/
+          # AltStore signs again with the owner's Apple ID. It reads the wanted app group from this signature.
+          codesign --force --sign - --entitlements Config/Ascend.entitlements Payload/Ascend.app/PlugIns/AscendWidgets.appex
+          codesign --force --sign - --entitlements Config/Ascend.entitlements Payload/Ascend.app
+          for b in Payload/Ascend.app Payload/Ascend.app/PlugIns/AscendWidgets.appex; do
+            codesign -d --entitlements - --xml "$b" 2>/dev/null | grep -q group.app.ascendranked.ios || { echo "No app group in $b"; exit 1; }
+          done
+          zip -qry out/Ascend.ipa Payload
+      - name: Take pictures of every screen
+        continue-on-error: true
+        run: |
+          D=$(cat sim.txt)
+          xcrun simctl bootstatus "$D" -b
+          xcrun simctl install "$D" build/sim/Build/Products/Debug-iphonesimulator/Ascend.app
+          shot() { xcrun simctl terminate "$D" app.ascendranked.ios 2>/dev/null || true; xcrun simctl launch "$D" app.ascendranked.ios "${@:2}"; sleep 6; xcrun simctl io "$D" screenshot "out/$1.png"; }
+          shot 0-welcome
+          for t in today train ranks food money; do shot "1-$t" -demo -tab $t; done
+          shot 2-widgets -demo -widgets
+      - name: Publish the app
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          TAG=$([ -f out/Ascend.ipa ] && echo "v1.0.${{ github.run_number }}" || echo "failed-${{ github.run_number }}")
+          FLAG=$([ -f out/Ascend.ipa ] && echo "--latest" || echo "--prerelease")
+          gh release create "$TAG" out/* $FLAG --target "$GITHUB_SHA" --title "$TAG" --notes "Open Ascend.ipa with AltStore on the iPhone."
