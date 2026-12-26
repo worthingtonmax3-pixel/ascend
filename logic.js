@@ -109,3 +109,25 @@ export function open(text) {
   const f = fresh();
   return { ...f, ...o, profile: { ...f.profile, ...o.profile } };
 }
+
+export const ASK = `Look at my food photo and estimate what is in it.
+Reply with one line for each food, in exactly this format, and nothing else:
+name | portion | calories | protein g | carbs g | fat g
+Example: Chicken breast | 150 g | 248 | 46 | 0 | 5
+Use one number in each place, not a range. Do not add a total.`;
+/** Reads the lines that ASK asks for, also when they come back as a table. */
+export function readFoods(text) {
+  const val = s => {
+    const ns = [...String(s ?? "").replace(/(\d)[,\u202f\u00a0 ](?=\d{3}(\D|$))/g, "$1").replace(/(\d),(\d)/g, "$1.$2").matchAll(/\d+(\.\d+)?/g)].map(m => +m[0]);
+    const range = /\d\s*(-|\u2013|\u2014|to)\s*\d/.test(s ?? "");
+    return ns.length ? Math.min(range && ns.length > 1 ? (ns[0] + ns[1]) / 2 : ns[0], 9999) : null;
+  };
+  const out = [];
+  for (const line of String(text).split("\n")) {
+    const c = line.replace(/[*`]/g, "").trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(x => x.trim());
+    const name = c[0].replace(/^(\d+[.)]|[-\u2022])\s+/, ""), kcal = val(c[2]);
+    if (c.length < 3 || !name || kcal === null || /^(total|example)\b/i.test(name)) continue;
+    out.push({ name: name.slice(0, 80), portion: c[1].slice(0, 40), kcal, protein: val(c[3]) ?? 0, carbs: val(c[4]) ?? 0, fat: val(c[5]) ?? 0 });
+  }
+  return out.slice(0, 30);
+}
