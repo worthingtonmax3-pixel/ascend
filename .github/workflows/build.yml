@@ -8,7 +8,7 @@ concurrency: { group: build, cancel-in-progress: true }
 defaults: { run: { shell: "bash -eo pipefail {0}" } }
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +38,7 @@ jobs:
         if: always()
         with: { name: test, path: out }
   device:
-    # A different kind of Mac than the tests use, so that the two jobs do not wait in one queue.
+    # Intel for both jobs: the newer Macs often had no free machine on 2026-12-26.
     runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
