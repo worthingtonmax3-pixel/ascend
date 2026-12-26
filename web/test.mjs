@@ -7,7 +7,7 @@ const w = (id, kg, reps, date, done = true, bw = 80) => ({ id: L.uid(), name: "T
 const at = (y, m, d) => new Date(y, m - 1, d, 12);
 const t = {};
 t.oneRep = () => { assert.equal(L.oneRepMax(100, 1), 100); assert.equal(L.oneRepMax(100, 5), 112.5); assert.equal(L.oneRepMax(100, 12), L.oneRepMax(100, 40)); };
-t.tiers = () => { for (const x of L.TIERS) { assert.equal(L.rank(x.floor).i, x.i); assert.equal(L.rank(x.floor).lp, 0); } assert.equal(L.rank(.5499).lp, 99); assert.equal(L.rank(5).lp, 100); };
+t.tiers = () => { for (const x of L.TIERS) { assert.equal(L.rank(x.floor).i, x.i); assert.equal(L.rank(x.floor).lp, 0); } assert.equal(L.rank(.5499).lp, 99); assert.equal(L.TIERS.length, 20); assert(L.TIERS.every((x, i) => !i || x.floor > L.TIERS[i - 1].floor)); for (const [n, f] of [["Bronze", .3], ["Silver", .42], ["Gold", .55], ["Platinum", .68], ["Diamond", .8], ["Champion", .9], ["Titan", 1], ["Olympian", 1.12]]) assert.equal(L.rank(f).name, n); assert.equal(L.rank(5).lp, 100); };
 t.prs = () => {
   const d = L.fresh(); d.workouts = [w("bench", 100, 1, "2026-01-01T12:00:00Z"), w("bench", 110, 1, "2026-02-01T12:00:00Z"), w("bench", 105, 1, "2026-03-01T12:00:00Z"), w("bench", 200, 1, "2026-04-01T12:00:00Z", false)];
   let s = L.stats(d); assert.equal(s.bests.bench.e1rm, 110); assert.equal(s.prs.length, 1); assert.equal(s.prs[0].previous, 100);

@@ -1,11 +1,14 @@
 // The rules of the app, the same as Core/*.swift. No page code in here, so that node can test it.
 import D from "./data.js";
-export const TIERS = [["Wood", 0, "#A87B53", "#4B3422"], ["Bronze", .30, "#C9824F", "#5E3418"], ["Silver", .42, "#B4BFCC", "#4C5563"], ["Gold", .55, "#E6B93D", "#6E500C"],
-  ["Platinum", .68, "#3FC1A5", "#12574A"], ["Diamond", .80, "#5B8DF6", "#1E3C86"], ["Champion", .90, "#B469F0", "#51217A"], ["Titan", 1.0, "#E5484D", "#6B1518"], ["Olympian", 1.12, "#7CE3F5", "#1C6A86"]]
+// The iPhone app has 9 of these ranks, with the same floors. The others are only here so far.
+export const TIERS = [["Wood", 0, "#A87B53", "#4B3422"], ["Stone", .12, "#A3A199", "#45443F"], ["Copper", .21, "#DE7544", "#642A10"], ["Bronze", .30, "#C9824F", "#5E3418"], ["Iron", .36, "#8C97AB", "#343B48"],
+  ["Silver", .42, "#B4BFCC", "#4C5563"], ["Steel", .48, "#7DA9CB", "#25435B"], ["Gold", .55, "#E6B93D", "#6E500C"], ["Jade", .61, "#A6D05C", "#42601A"], ["Platinum", .68, "#3FC1A5", "#12574A"],
+  ["Emerald", .74, "#2BD576", "#0B5A32"], ["Diamond", .80, "#5B8DF6", "#1E3C86"], ["Master", .85, "#9583FF", "#362B82"], ["Champion", .90, "#B469F0", "#51217A"], ["Legend", .95, "#F06BC0", "#7A1F58"],
+  ["Titan", 1.0, "#E5484D", "#6B1518"], ["Mythic", 1.06, "#FF8142", "#7A2C0B"], ["Olympian", 1.12, "#7CE3F5", "#1C6A86"], ["Immortal", 1.21, "#FF6F91", "#6A1140"], ["Ascended", 1.30, "#FFE9A3", "#A8780F"]]
   .map(([name, floor, color, dark], i) => ({ i, name, floor, color, dark }));
 export const rank = score => {
-  const t = TIERS.findLast(t => score >= t.floor - 1e-9) ?? TIERS[0], top = TIERS[t.i + 1]?.floor ?? 1.30;
-  return { score, ...t, next: TIERS[t.i + 1], lp: Math.max(0, Math.min(Math.trunc((score - t.floor) / (top - t.floor) * 100 + 1e-6), t.i === 8 ? 100 : 99)) };
+  const t = TIERS.findLast(t => score >= t.floor - 1e-9) ?? TIERS[0], top = TIERS[t.i + 1]?.floor ?? 1.40;
+  return { score, ...t, next: TIERS[t.i + 1], lp: Math.max(0, Math.min(Math.trunc((score - t.floor) / (top - t.floor) * 100 + 1e-6), t.i === TIERS.length - 1 ? 100 : 99)) };
 };
 export const GROUPS = { Chest: ["chest"], Back: ["lats", "midBack", "traps", "lowerBack"], Shoulders: ["frontDelts", "sideDelts", "rearDelts"], Arms: ["biceps", "triceps", "forearms"], Core: ["abs", "obliques"], Legs: ["quads", "hamstrings", "glutes", "calves"] };
 export const muscleName = m => { const s = m.replace(/[A-Z]/g, c => " " + c.toLowerCase()); return s[0].toUpperCase() + s.slice(1); };
